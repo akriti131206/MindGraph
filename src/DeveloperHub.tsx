@@ -170,7 +170,7 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
 
   if (!user) {
     return (
-      <div className="max-w-md mx-auto mt-10 p-6 rounded-2xl bg-[#050507]/90 border border-white/[0.1] backdrop-blur-xl">
+      <div className="max-w-md mx-auto mt-10 p-6 rounded-2xl bg-[#060608]/90 border border-white/[0.1] backdrop-blur-xl">
         <h2 className="text-lg font-semibold text-[#F8FAFC] mb-1">
           {authMode === 'login' ? 'Sign in to Developer Hub' : 'Create Developer Account'}
         </h2>
@@ -187,7 +187,7 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="dev@example.com"
-              className="w-full px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-sm text-[#F8FAFC] focus:outline-none focus:border-[#38BDF8]"
+              className="w-full px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-sm text-[#F8FAFC] focus:outline-none focus:border-[#E4E4E7]"
             />
           </div>
           <div>
@@ -199,14 +199,14 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-sm text-[#F8FAFC] focus:outline-none focus:border-[#38BDF8]"
+              className="w-full px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-sm text-[#F8FAFC] focus:outline-none focus:border-[#E4E4E7]"
             />
           </div>
           {authError && <p className="text-xs text-red-400">{authError}</p>}
           <button
             type="submit"
             disabled={authLoading}
-            className="w-full py-2 rounded-lg bg-[#38BDF8] text-black font-semibold text-sm hover:bg-[#7DD3FC] transition-colors disabled:opacity-50"
+            className="w-full py-2 rounded-lg bg-[#E4E4E7] text-black font-semibold text-sm hover:bg-[#FFFFFF] transition-colors disabled:opacity-50"
           >
             {authLoading ? 'Please wait...' : authMode === 'login' ? 'Sign In' : 'Sign Up'}
           </button>
@@ -227,7 +227,7 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-[#050507]/90 border border-white/[0.08]">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-[#060608]/90 border border-white/[0.08]">
         <div>
           <h2 className="text-base font-semibold text-[#F8FAFC]">Developer Hub (Supabase)</h2>
           <p className="text-xs text-[#94A3B8]">Signed in as {user.email}</p>
@@ -236,7 +236,7 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
           <button
             onClick={handleSyncGitRepos}
             disabled={syncing}
-            className="px-3 py-1.5 rounded-lg bg-[#38BDF8] text-black text-xs font-semibold hover:bg-[#7DD3FC] disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg bg-[#E4E4E7] text-black text-xs font-semibold hover:bg-[#FFFFFF] disabled:opacity-50"
           >
             {syncing ? 'Syncing...' : 'Sync GitHub Repos'}
           </button>
@@ -250,7 +250,7 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
       </div>
 
       {/* Secret Key Upload */}
-      <div className="p-5 rounded-2xl bg-[#050507]/90 border border-white/[0.08] space-y-4">
+      <div className="p-5 rounded-2xl bg-[#060608]/90 border border-white/[0.08] space-y-4">
         <h3 className="text-sm font-semibold text-[#F8FAFC]">Secret Key Vault</h3>
         <form onSubmit={handleSaveSecret} className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
           <input
@@ -295,7 +295,7 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
               >
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-[#F8FAFC]">
-                    {s.key_name} <span className="text-[10px] text-[#38BDF8] ml-1.5 uppercase">{s.provider}</span>
+                    {s.key_name} <span className="text-[10px] text-[#E4E4E7] ml-1.5 uppercase">{s.provider}</span>
                   </p>
                   <p className="text-[11px] text-[#94A3B8] font-mono truncate">
                     {revealedIds[s.id] ? s.key_value : '••••••••••••••••••••••••'}
@@ -322,7 +322,7 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
       </div>
 
       {/* Developer Git Projects */}
-      <div className="p-5 rounded-2xl bg-[#050507]/90 border border-white/[0.08] space-y-4">
+      <div className="p-5 rounded-2xl bg-[#060608]/90 border border-white/[0.08] space-y-4">
         <h3 className="text-sm font-semibold text-[#F8FAFC]">Git Repositories & Projects ({projects.length})</h3>
         <form
           onSubmit={async (e) => {
@@ -388,7 +388,7 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
                 href={p.repo_url}
                 target="_blank"
                 rel="noreferrer"
-                className="block p-4 rounded-xl bg-black/70 border border-white/[0.08] hover:border-[#38BDF8]/50 transition-colors"
+                className="block p-4 rounded-xl bg-black/70 border border-white/[0.08] hover:border-[#E4E4E7]/50 transition-colors"
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <p className="text-xs font-semibold text-[#F8FAFC] truncate">{p.repo_name}</p>
@@ -399,7 +399,7 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
                 <p className="text-[11px] text-[#94A3B8] line-clamp-2 mb-2">
                   {p.description || 'No description'}
                 </p>
-                <p className="text-[10px] text-[#38BDF8]">{p.language}</p>
+                <p className="text-[10px] text-[#E4E4E7]">{p.language}</p>
               </a>
             ))}
           </div>

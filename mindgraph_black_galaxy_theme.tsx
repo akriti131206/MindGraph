@@ -263,8 +263,8 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
     window.addEventListener('resize', handleResize);
     window.addEventListener('mousemove', handleMouseMove);
 
-    // Generate 340 multi-depth stars (white, ice-blue, faint gold)
-    const starColors = ['#FFFFFF', '#F8FAFC', '#BAE6FD', '#E0F2FE', '#FEF3C7'];
+    // Generate 340 multi-depth stars (ultra-black & obsidian monochrome starlight)
+    const starColors = ['#FFFFFF', '#E4E4E7', '#A1A1AA', '#71717A', '#D4D4D8'];
     const stars = Array.from({ length: 340 }, (_, i) => ({
       x: Math.random(),
       y: Math.random(),
@@ -288,10 +288,10 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
 
     const accentRgb =
       accentKey === 'event-horizon'
-        ? { c1: [245, 158, 11], c2: [56, 189, 248] }
+        ? { c1: [161, 161, 170], c2: [82, 82, 91] }
         : accentKey === 'nebula'
-        ? { c1: [167, 139, 250], c2: [56, 189, 248] }
-        : { c1: [226, 232, 240], c2: [56, 189, 248] };
+        ? { c1: [113, 113, 122], c2: [63, 63, 70] }
+        : { c1: [212, 212, 216], c2: [113, 113, 122] };
 
     const render = (time) => {
       const t = time * 0.001;
@@ -389,10 +389,10 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
       ctx.fillStyle = coreGlow;
       ctx.fillRect(0, 0, width, height);
 
-      // Secondary subtle nebula veil on opposite quadrant
+      // Secondary subtle obsidian veil on opposite quadrant
       const veil = ctx.createRadialGradient(width * 0.22 + mx * 0.5, height * 0.78 + my * 0.5, 5, width * 0.22, height * 0.78, width * 0.42);
-      veil.addColorStop(0, 'rgba(167, 139, 250, 0.045)');
-      veil.addColorStop(0.6, 'rgba(56, 189, 248, 0.02)');
+      veil.addColorStop(0, 'rgba(113, 113, 122, 0.035)');
+      veil.addColorStop(0.6, 'rgba(39, 39, 42, 0.02)');
       veil.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = veil;
       ctx.fillRect(0, 0, width, height);

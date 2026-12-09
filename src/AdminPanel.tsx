@@ -69,7 +69,7 @@ export const AdminPanel: React.FC<{ onToast?: (msg: string) => void }> = ({ onTo
 
   if (!unlocked) {
     return (
-      <div className="max-w-sm mx-auto mt-10 p-6 rounded-2xl bg-[#050507]/90 border border-white/[0.1] space-y-4">
+      <div className="max-w-sm mx-auto mt-10 p-6 rounded-2xl bg-[#060608]/90 border border-white/[0.1] space-y-4">
         <div>
           <h2 className="text-base font-semibold text-[#F8FAFC]">Admin Panel</h2>
           <p className="text-xs text-[#94A3B8]">Enter admin password to continue.</p>
@@ -81,12 +81,12 @@ export const AdminPanel: React.FC<{ onToast?: (msg: string) => void }> = ({ onTo
             value={passcode}
             onChange={(e) => setPasscode(e.target.value)}
             placeholder="Password"
-            className="w-full px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-xs text-[#F8FAFC] focus:outline-none focus:border-[#38BDF8]"
+            className="w-full px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-xs text-[#F8FAFC] focus:outline-none focus:border-[#E4E4E7]"
           />
           {passError && <p className="text-xs text-red-400">{passError}</p>}
           <button
             type="submit"
-            className="w-full py-2 rounded-lg bg-[#38BDF8] text-black text-xs font-semibold hover:bg-[#7DD3FC]"
+            className="w-full py-2 rounded-lg bg-[#E4E4E7] text-black text-xs font-semibold hover:bg-[#FFFFFF]"
           >
             Unlock
           </button>
@@ -97,7 +97,7 @@ export const AdminPanel: React.FC<{ onToast?: (msg: string) => void }> = ({ onTo
 
   return (
     <div className="space-y-6">
-      <div className="p-5 rounded-2xl bg-[#050507]/90 border border-white/[0.08] space-y-4">
+      <div className="p-5 rounded-2xl bg-[#060608]/90 border border-white/[0.08] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-[#F8FAFC]">API Request Console</h3>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -146,7 +146,7 @@ export const AdminPanel: React.FC<{ onToast?: (msg: string) => void }> = ({ onTo
             <select
               value={method}
               onChange={(e) => setMethod(e.target.value as any)}
-              className="px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-xs font-semibold text-[#38BDF8]"
+              className="px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-xs font-semibold text-[#E4E4E7]"
             >
               <option value="GET">GET</option>
               <option value="POST">POST</option>
@@ -163,7 +163,7 @@ export const AdminPanel: React.FC<{ onToast?: (msg: string) => void }> = ({ onTo
             <button
               type="submit"
               disabled={sending}
-              className="px-4 py-2 rounded-lg bg-[#38BDF8] text-black text-xs font-semibold hover:bg-[#7DD3FC] disabled:opacity-50"
+              className="px-4 py-2 rounded-lg bg-[#E4E4E7] text-black text-xs font-semibold hover:bg-[#FFFFFF] disabled:opacity-50"
             >
               {sending ? 'Sending...' : 'Send Request'}
             </button>
@@ -195,7 +195,7 @@ export const AdminPanel: React.FC<{ onToast?: (msg: string) => void }> = ({ onTo
 
         {(statusLine || responseText) && (
           <div className="space-y-1.5 pt-2">
-            <p className="text-[11px] font-medium text-[#38BDF8]">{statusLine}</p>
+            <p className="text-[11px] font-medium text-[#E4E4E7]">{statusLine}</p>
             <pre className="p-3 rounded-xl bg-black border border-white/[0.08] text-[11px] text-[#E2E8F0] font-mono overflow-auto max-h-80">
               {responseText}
             </pre>
