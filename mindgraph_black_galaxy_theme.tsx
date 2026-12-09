@@ -8,6 +8,7 @@ import React, {
   useCallback,
 } from 'react';
 import { DeveloperHub } from './src/DeveloperHub';
+import { LandingPage } from './src/LandingPage';
 
 // ============================================================================
 // 1. INLINE SVG ICONS (REACT 18 COMPATIBLE — ZERO EXTERNAL ICON DEPENDENCIES)
@@ -2516,6 +2517,7 @@ const NAV_ITEMS = [
 
 export default function App() {
   const [state, setState] = useState(() => mindGraphService.load());
+  const [showLanding, setShowLanding] = useState(true);
   const [activePage, setActivePage] = useState('graph');
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -2688,6 +2690,15 @@ export default function App() {
           mode={state.settings.appearance.bgMode || 'deep-galaxy'}
           accentKey={state.settings.appearance.accent || 'starlight'}
         />
+        {showLanding ? (
+          <LandingPage
+            onEnterApp={(tab) => {
+              if (tab) setActivePage(tab);
+              setShowLanding(false);
+            }}
+          />
+        ) : (
+        <>
 
         {/* Desktop Sidebar */}
         <aside
@@ -2897,6 +2908,8 @@ export default function App() {
           }}
         />
         <ToastContainer toasts={toasts} onDismiss={(id) => setToasts((p) => p.filter((t) => t.id !== id))} />
+        </>
+        )}
       </div>
     </WorkspaceContext.Provider>
   );
