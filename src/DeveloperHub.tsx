@@ -36,6 +36,9 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
 
   const [projects, setProjects] = useState<GitProjectRow[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const [newRepoName, setNewRepoName] = useState('');
+  const [newRepoUrl, setNewRepoUrl] = useState('');
+  const [newRepoLang, setNewRepoLang] = useState('');
 
   const notify = (msg: string) => {
     if (onToast) onToast(msg);
@@ -321,6 +324,58 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
       {/* Developer Git Projects */}
       <div className="p-5 rounded-2xl bg-[#050507]/90 border border-white/[0.08] space-y-4">
         <h3 className="text-sm font-semibold text-[#F8FAFC]">Git Repositories & Projects ({projects.length})</h3>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!user || !newRepoName.trim() || !newRepoUrl.trim()) return;
+            const { error } = await supabase.from('git_projects').insert({
+              user_id: user.id,
+              repo_name: newRepoName.trim(),
+              repo_url: newRepoUrl.trim(),
+              language: newRepoLang.trim() || 'Unknown',
+              description: '',
+              is_private: false,
+            });
+            if (error) {
+              notify(`Error adding project: ${error.message}`);
+              return;
+            }
+            setNewRepoName('');
+            setNewRepoUrl('');
+            setNewRepoLang('');
+            notify('Git project added.');
+            loadProjects();
+          }}
+          className="grid grid-cols-1 md:grid-cols-4 gap-2.5"
+        >
+          <input
+            type="text"
+            value={newRepoName}
+            onChange={(e) => setNewRepoName(e.target.value)}
+            placeholder="Repo name (e.g. user/repo)"
+            className="px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-xs text-[#F8FAFC]"
+          />
+          <input
+            type="url"
+            value={newRepoUrl}
+            onChange={(e) => setNewRepoUrl(e.target.value)}
+            placeholder="https://github.com/..."
+            className="px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-xs text-[#F8FAFC]"
+          />
+          <input
+            type="text"
+            value={newRepoLang}
+            onChange={(e) => setNewRepoLang(e.target.value)}
+            placeholder="Language (e.g. TypeScript)"
+            className="px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-xs text-[#F8FAFC]"
+          />
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-lg bg-white/[0.1] hover:bg-white/[0.18] border border-white/[0.12] text-xs font-medium text-[#F8FAFC]"
+          >
+            Add Project
+          </button>
+        </form>
         {projects.length === 0 ? (
           <p className="text-xs text-[#71717A]">
             No repositories synced yet. Upload your GitHub PAT above and click <strong>Sync GitHub Repos</strong>.
