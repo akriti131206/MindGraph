@@ -11,14 +11,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onBack, onToast }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState('');
 
-  React.useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
-    const handleGoogleLogin = async () => {
-    if (loading || cooldown > 0) return;
+  const handleGoogleLogin = async () => {
+    if (loading) return;
     setError('');
     setLoading(true);
     try {
@@ -35,12 +31,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onBack, onToast }) => {
     }
   };
 
-  return () => clearTimeout(timer);
-  }, [cooldown]);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (loading || cooldown > 0) return;
+    if (loading) return;
     setError('');
     setLoading(true);
     try {
@@ -56,8 +49,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onBack, onToast }) => {
     } catch (err: any) {
       const msg = err?.message || 'Authentication failed';
       if (err?.status === 429 || msg.toLowerCase().includes('rate limit')) {
-        setCooldown(60);
-        setError('Rate limit reached. Please wait 60s, or disable "Confirm email" in Supabase Auth settings.');
+        setError('Supabase email rate limit reached. Turn OFF "Confirm email" in Supabase Auth → Providers → Email.');
       } else {
         setError(msg);
       }
@@ -135,7 +127,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onBack, onToast }) => {
         <button
           type="button"
           onClick={handleGoogleLogin}
-          disabled={loading || cooldown > 0}
+          disabled={loading}
           className="w-full py-2.5 rounded-xl bg-[#0B0B0E] hover:bg-[#141419] border border-white/[0.14] text-xs font-medium text-[#F4F4F5] flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
         >
           <svg viewBox="0 0 24 24" className="w-4 h-4">
@@ -179,16 +171,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onBack, onToast }) => {
 
           <button
             type="submit"
-            disabled={loading || cooldown > 0}
+            disabled={loading}
             className="w-full py-2.5 rounded-xl bg-[#F4F4F5] hover:bg-white text-[#050507] text-xs font-semibold transition-colors disabled:opacity-50"
           >
-            {loading
-              ? 'Please wait...'
-              : cooldown > 0
-              ? `Wait ${cooldown}s...`
-              : mode === 'login'
-              ? 'Sign In'
-              : 'Sign Up'}
+            {loading ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Sign Up'}
           </button>
         </form>
 
