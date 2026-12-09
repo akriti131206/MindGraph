@@ -11,6 +11,7 @@ import { DeveloperHub } from './src/DeveloperHub';
 import { LandingPage } from './src/LandingPage';
 import { AuthGate } from './src/AuthGate';
 import { SubjectManager } from './src/SubjectManager';
+import { SmartSearch } from './src/SmartSearch';
 import { supabase } from './src/supabaseClient';
 
 // ============================================================================
@@ -2913,6 +2914,31 @@ export default function App() {
         }));
         addToast(`Moved item to "${newSubjectName}".`);
       },
+      connectKnowledgeItems: (src, tgt) => {
+        setState((p) => {
+          const nodes = [...p.meshNodes];
+          const ensureNode = (item, offsetX) => {
+            const existing = nodes.find((n) => n.id === item.id || n.label === item.title);
+            if (existing) return existing.id;
+            const nid = `m-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+            nodes.push({
+              id: nid,
+              type: item.sourceType === 'PDF' ? 'pdf' : 'concept',
+              label: item.title,
+              x: 120 + offsetX,
+              y: 120 + (nodes.length % 4) * 160,
+              data: { category: item.category || 'General', description: item.summary || '' },
+            });
+            return nid;
+          };
+          const fromId = ensureNode(src, 0);
+          const toId = ensureNode(tgt, 320);
+          const wireExists = p.meshWires.some((w) => w.from === fromId && w.to === toId);
+          const wires = wireExists ? p.meshWires : [...p.meshWires, { id: `w-${Date.now()}`, from: fromId, to: toId }];
+          return { ...p, meshNodes: nodes, meshWires: wires };
+        });
+        addToast(`Connected "${src.title}" → "${tgt.title}" on Galaxy Mesh.`);
+      },
       createCollection: (col) => {
         setState((p) => ({ ...p, collections: [{ id: `col-${Date.now()}`, itemIds: [], ...col }, ...p.collections] }));
         addToast(`Collection "${col.name}" created.`);
@@ -3159,13 +3185,24 @@ export default function App() {
               />
             )}
             {activePage === 'search' && (
-              <SmartSearchPage
+              <SmartSearch
                 initialQuery={smartSearchInit}
                 onClearInitial={() => setSmartSearchInit('')}
+                knowledgeItems={state.knowledgeItems}
+                meshNodes={state.meshNodes}
+                subjects={state.subjects || []}
+                collections={state.collections}
+                searchHistory={state.searchHistory}
+                onAddSearchHistory={ctxValue.addSearchHistory}
+                onClearSearchHistory={ctxValue.clearSearchHistory}
                 onOpenDoc={(doc) => {
                   setSelectedDoc(doc);
                   setActivePage('knowledge');
                 }}
+                onMoveItemSubject={ctxValue.moveItemSubject}
+                onAddToCollection={ctxValue.addItemToCollection}
+                onConnectItems={ctxValue.connectKnowledgeItems}
+                onNavigateMesh={() => setActivePage('graph')}
               />
             )}
             {activePage === 'discover' && <DiscoverPage />}
