@@ -397,6 +397,60 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
       ctx.fillStyle = veil;
       ctx.fillRect(0, 0, width, height);
 
+      // Flowing Black & Obsidian Aurora Gas Ribbons + Mist Particles
+      for (let band = 0; band < 3; band++) {
+        const baseY = height * (0.28 + band * 0.22) + my * (0.35 + band * 0.15);
+        const amp = 42 + band * 18;
+        const freq = 0.0024 + band * 0.0008;
+        const speed = t * (0.28 + band * 0.11);
+
+        ctx.beginPath();
+        ctx.moveTo(0, height);
+        for (let x = 0; x <= width; x += 28) {
+          const wave =
+            Math.sin(x * freq + speed + band * 1.7) * amp +
+            Math.cos(x * freq * 1.8 - speed * 0.7) * (amp * 0.45);
+          ctx.lineTo(x, baseY + wave);
+        }
+        ctx.lineTo(width, height);
+        ctx.closePath();
+
+        const auroraGrad = ctx.createLinearGradient(0, baseY - amp * 1.6, 0, baseY + amp * 3.2);
+        if (band === 0) {
+          auroraGrad.addColorStop(0, 'rgba(212, 212, 216, 0.08)');
+          auroraGrad.addColorStop(0.35, 'rgba(63, 63, 70, 0.14)');
+          auroraGrad.addColorStop(0.75, 'rgba(24, 24, 27, 0.18)');
+          auroraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        } else if (band === 1) {
+          auroraGrad.addColorStop(0, 'rgba(161, 161, 170, 0.065)');
+          auroraGrad.addColorStop(0.4, 'rgba(39, 39, 42, 0.15)');
+          auroraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        } else {
+          auroraGrad.addColorStop(0, 'rgba(113, 113, 122, 0.06)');
+          auroraGrad.addColorStop(0.45, 'rgba(18, 18, 22, 0.2)');
+          auroraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        }
+        ctx.fillStyle = auroraGrad;
+        ctx.fill();
+      }
+
+      // Soft drifting obsidian gas particles along the aurora currents
+      for (let p = 0; p < 55; p++) {
+        const px = ((p * 97.3 + t * (14 + (p % 5) * 3) + mx * 0.8) % (width + 80)) - 40;
+        const waveY =
+          height * (0.25 + ((p * 37) % 55) / 100) +
+          Math.sin(px * 0.003 + t * 0.4 + p) * 36 +
+          my * 0.5;
+        const pRadius = 12 + (p % 7) * 5;
+        const gasGrad = ctx.createRadialGradient(px, waveY, 0, px, waveY, pRadius);
+        gasGrad.addColorStop(0, p % 2 === 0 ? 'rgba(161, 161, 170, 0.07)' : 'rgba(63, 63, 70, 0.11)');
+        gasGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = gasGrad;
+        ctx.beginPath();
+        ctx.arc(px, waveY, pRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Interactive 3D neural constellation with mouse yaw/pitch, dynamic edges & cursor pull
       const cx = width * 0.5;
       const cy = height * 0.5;
