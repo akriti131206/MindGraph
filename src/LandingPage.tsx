@@ -180,8 +180,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
       {/* Shiny Purple & Obsidian ATM Cards: Aisha & Gaurav */}
       <section className="max-w-4xl mx-auto pb-16 pt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
         {[
-          { name: 'AISHA', last4: '4821', valid: '12/30' },
-          { name: 'GAURAV', last4: '9047', valid: '12/30' },
+          {
+            name: 'AISHA',
+            role: 'AI & Systems Architect',
+            tier: 'BLACK TIER',
+            focus: 'Neural Mesh • Knowledge Graph',
+            last4: '4821',
+            valid: '12/30',
+          },
+          {
+            name: 'GAURAV',
+            role: 'Full-Stack & Cloud Lead',
+            tier: 'OBSIDIAN TIER',
+            focus: '3D Engine • Supabase Vault',
+            last4: '9047',
+            valid: '12/30',
+          },
         ].map((card) => (
           <div
             key={card.name}
@@ -199,11 +213,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
               }}
             />
 
-            {/* Top row: Brand & Contactless */}
+            {/* Top row: Brand, Tier & Contactless */}
             <div className="relative z-10 flex items-center justify-between">
-              <span className="text-xs font-bold tracking-[0.22em] text-purple-200/90 uppercase">
-                MindGraph
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold tracking-[0.22em] text-purple-200/90 uppercase">
+                  MindGraph
+                </span>
+                <span className="text-[9px] px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/35 text-purple-200 tracking-wider">
+                  {card.tier}
+                </span>
+              </div>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-5 h-5 text-purple-300/80">
                 <path d="M8.5 16.5a5 5 0 0 1 0-9" strokeLinecap="round" />
                 <path d="M12 19a8.5 8.5 0 0 1 0-14" strokeLinecap="round" />
@@ -211,13 +230,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
               </svg>
             </div>
 
-            {/* EMV Metallic Chip */}
-            <div className="relative z-10 flex items-center gap-3">
-              <div className="w-11 h-8 rounded-md bg-gradient-to-br from-purple-200/80 via-zinc-300/70 to-purple-400/60 border border-white/30 shadow-inner" />
+            {/* EMV Metallic Chip + Role */}
+            <div className="relative z-10 flex items-center justify-between gap-3">
+              <div className="w-11 h-8 rounded-md bg-gradient-to-br from-purple-200/80 via-zinc-300/70 to-purple-400/60 border border-white/30 shadow-inner shrink-0" />
+              <div className="text-right">
+                <p className="text-xs font-semibold text-purple-100">{card.role}</p>
+                <p className="text-[10px] text-purple-300/75">{card.focus}</p>
+              </div>
             </div>
 
             {/* Card Number & Holder */}
-            <div className="relative z-10 space-y-3">
+            <div className="relative z-10 space-y-2.5">
               <p className="font-mono text-sm sm:text-base tracking-[0.2em] text-[#FAF5FF]/90">
                 •••• •••• •••• {card.last4}
               </p>
