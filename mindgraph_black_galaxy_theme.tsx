@@ -397,6 +397,41 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
       ctx.fillStyle = veil;
       ctx.fillRect(0, 0, width, height);
 
+      // Small Purple Black Hole with Gravitational Lensing & Accretion Ring
+      const bhX = width * 0.78 - mx * 0.7;
+      const bhY = height * 0.28 - my * 0.7;
+      const bhR = 32;
+
+      const bhHalo = ctx.createRadialGradient(bhX, bhY, bhR * 0.85, bhX, bhY, bhR * 3.6);
+      bhHalo.addColorStop(0, 'rgba(192, 132, 252, 0.32)');
+      bhHalo.addColorStop(0.3, 'rgba(147, 51, 234, 0.18)');
+      bhHalo.addColorStop(0.65, 'rgba(88, 28, 135, 0.08)');
+      bhHalo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = bhHalo;
+      ctx.beginPath();
+      ctx.arc(bhX, bhY, bhR * 3.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tilted spinning purple accretion ring
+      ctx.save();
+      ctx.translate(bhX, bhY);
+      ctx.rotate(-0.28 + Math.sin(t * 0.2) * 0.04);
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.42)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, bhR * 2.1, bhR * 0.62, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Pitch-black event horizon core
+      ctx.fillStyle = '#000000';
+      ctx.beginPath();
+      ctx.arc(bhX, bhY, bhR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(216, 180, 254, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
       // Soft drifting obsidian gas particles
       for (let p = 0; p < 55; p++) {
         const px = ((p * 97.3 + t * (14 + (p % 5) * 3) + mx * 0.8) % (width + 80)) - 40;
