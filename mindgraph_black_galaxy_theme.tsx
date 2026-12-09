@@ -471,13 +471,6 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
       ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      // "PAST" label inside the black hole core
-      ctx.fillStyle = 'rgba(233, 213, 255, 0.88)';
-      ctx.font = '700 18px ui-sans-serif, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('PAST', bhX, bhY);
-
       // Interactive 3D neural constellation with mouse yaw/pitch, dynamic edges & cursor pull
       const cx = width * 0.5;
       const cy = height * 0.5;
