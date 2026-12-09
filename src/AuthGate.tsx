@@ -58,24 +58,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onBack, onToast }) => {
     }
   };
 
-  const handleGoogleLogin = async () => {
-    if (loading || cooldown > 0) return;
-    setError('');
-    setLoading(true);
-    try {
-      const { error: err } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: window.location.origin,
-        },
-      });
-      if (err) throw err;
-    } catch (err: any) {
-      setError(err?.message || 'Google sign-in failed');
-      setLoading(false);
-    }
-  };
-
   return (
     <div className="relative z-10 min-h-screen w-full flex items-center justify-center px-6 py-10">
       <div className="w-full max-w-md p-7 rounded-3xl bg-[#060608]/90 border border-white/[0.12] backdrop-blur-xl shadow-[0_25px_80px_rgba(0,0,0,0.9)] space-y-5">
