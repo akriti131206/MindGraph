@@ -110,6 +110,28 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onBack, onToast }) => {
           )}
         </div>
 
+        {/* Sign In / Sign Up Tabs */}
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black border border-white/[0.08]">
+          <button
+            type="button"
+            onClick={() => { setMode('login'); setError(''); }}
+            className={`py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              mode === 'login' ? 'bg-[#F4F4F5] text-[#050507]' : 'text-[#A1A1AA] hover:text-white'
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMode('signup'); setError(''); }}
+            className={`py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              mode === 'signup' ? 'bg-[#F4F4F5] text-[#050507]' : 'text-[#A1A1AA] hover:text-white'
+            }`}
+          >
+            Sign Up
+          </button>
+        </div>
+
         <button
           type="button"
           onClick={handleGoogleLogin}
