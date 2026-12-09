@@ -36,6 +36,208 @@ const SHOWCASE_COMPONENTS = [
   },
 ];
 
+interface AtmCardData {
+  name: string;
+  role: string;
+  tier: string;
+  focus: string;
+  last4: string;
+  valid: string;
+  cvv: string;
+  gradient: string;
+  borderClass: string;
+  glowColor: string;
+  accentText: string;
+  badgeClass: string;
+  dotClass: string;
+}
+
+const ATM_CARDS: AtmCardData[] = [
+  {
+    name: 'AISHA',
+    role: 'AI & Systems Architect',
+    tier: 'BLACK TIER',
+    focus: 'Neural Mesh • Knowledge Graph',
+    last4: '4821',
+    valid: '12/30',
+    cvv: '814',
+    gradient:
+      'linear-gradient(135deg, rgba(16, 10, 24, 0.96) 0%, rgba(5, 5, 8, 0.98) 44%, rgba(168, 85, 247, 0.45) 76%, rgba(245, 158, 11, 0.32) 100%)',
+    borderClass: 'border-amber-300/35 hover:border-amber-300/70',
+    glowColor: 'rgba(245, 158, 11, 0.28)',
+    accentText: 'text-amber-200',
+    badgeClass: 'bg-amber-400/15 border-amber-300/35 text-amber-200',
+    dotClass: 'text-amber-300/80',
+  },
+  {
+    name: 'GAURAV',
+    role: 'Full-Stack & Cloud Lead',
+    tier: 'OBSIDIAN TIER',
+    focus: '3D Engine • Supabase Vault',
+    last4: '9047',
+    valid: '12/30',
+    cvv: '529',
+    gradient:
+      'linear-gradient(135deg, rgba(8, 18, 24, 0.96) 0%, rgba(5, 5, 8, 0.98) 44%, rgba(56, 189, 248, 0.42) 76%, rgba(16, 185, 129, 0.34) 100%)',
+    borderClass: 'border-cyan-400/35 hover:border-emerald-300/70',
+    glowColor: 'rgba(56, 189, 248, 0.28)',
+    accentText: 'text-cyan-200',
+    badgeClass: 'bg-cyan-400/15 border-cyan-300/35 text-cyan-200',
+    dotClass: 'text-cyan-300/80',
+  },
+];
+
+const RotatableAtmCard: React.FC<{ card: AtmCardData }> = ({ card }) => {
+  const [rot, setRot] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+  const lastPtr = React.useRef({ x: 0, y: 0 });
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    setDragging(true);
+    lastPtr.current = { x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastPtr.current.x;
+    const dy = e.clientY - lastPtr.current.y;
+    lastPtr.current = { x: e.clientX, y: e.clientY };
+    setRot((prev) => ({
+      x: prev.x - dy * 0.65,
+      y: prev.y + dx * 0.65,
+    }));
+  };
+
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    setDragging(false);
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+  };
+
+  return (
+    <div className="space-y-2.5">
+      <div
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onDoubleClick={() => setRot((p) => ({ x: 0, y: p.y + 180 }))}
+        className={`relative aspect-[1.586/1] cursor-grab active:cursor-grabbing select-none ${
+          dragging ? '' : 'transition-transform duration-500 ease-out'
+        }`}
+        style={{
+          transformStyle: 'preserve-3d',
+          transform: `perspective(1200px) rotateX(${rot.x}deg) rotateY(${rot.y}deg)`,
+        }}
+      >
+        {/* FRONT FACE */}
+        <div
+          className={`absolute inset-0 overflow-hidden rounded-2xl p-6 flex flex-col justify-between border backdrop-blur-xl ${card.borderClass}`}
+          style={{
+            background: card.gradient,
+            backfaceVisibility: 'hidden',
+            boxShadow: `0 24px 60px ${card.glowColor}`,
+          }}
+        >
+          <div
+            className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full blur-2xl"
+            style={{
+              background: `radial-gradient(circle, ${card.glowColor} 0%, rgba(0, 0, 0, 0) 70%)`,
+            }}
+          />
+
+          <div className="relative z-10 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className={`text-xs font-bold tracking-[0.22em] uppercase ${card.accentText}`}>
+                MindGraph
+              </span>
+              <span className={`text-[9px] px-2 py-0.5 rounded-full border tracking-wider ${card.badgeClass}`}>
+                {card.tier}
+              </span>
+            </div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={`w-5 h-5 ${card.dotClass}`}>
+              <path d="M8.5 16.5a5 5 0 0 1 0-9" strokeLinecap="round" />
+              <path d="M12 19a8.5 8.5 0 0 1 0-14" strokeLinecap="round" />
+              <path d="M15.5 21.5a12 12 0 0 1 0-19" strokeLinecap="round" />
+            </svg>
+          </div>
+
+          <div className="relative z-10 flex items-center justify-between gap-3">
+            <div className="w-11 h-8 rounded-md bg-gradient-to-br from-white/75 via-zinc-300/60 to-white/40 border border-white/30 shadow-inner shrink-0" />
+            <div className="text-right">
+              <p className="text-xs font-semibold text-white/90">{card.role}</p>
+              <p className="text-[10px] text-white/65">{card.focus}</p>
+            </div>
+          </div>
+
+          <div className="relative z-10 space-y-2.5">
+            <p className="font-mono text-sm sm:text-base tracking-[0.2em] text-white/95">
+              •••• •••• •••• {card.last4}
+            </p>
+            <div className="flex items-end justify-between">
+              <div>
+                <p className="text-[9px] uppercase tracking-widest text-white/50">Card Holder</p>
+                <p className="text-sm font-bold tracking-[0.16em] text-white">{card.name}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-[9px] uppercase tracking-widest text-white/50">Valid Thru</p>
+                <p className="text-xs font-mono text-white/90">{card.valid}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* BACK FACE (visible when rotated 180°+) */}
+        <div
+          className={`absolute inset-0 overflow-hidden rounded-2xl py-6 flex flex-col justify-between border backdrop-blur-xl ${card.borderClass}`}
+          style={{
+            background: card.gradient,
+            backfaceVisibility: 'hidden',
+            transform: 'rotateY(180deg)',
+            boxShadow: `0 24px 60px ${card.glowColor}`,
+          }}
+        >
+          <div className="w-full h-10 bg-black/90 border-y border-white/10" />
+          <div className="px-6 flex items-center gap-3">
+            <div className="flex-1 h-8 rounded bg-white/85 flex items-center px-3">
+              <span className="text-[11px] font-mono italic text-black/80">{card.name}</span>
+            </div>
+            <div className="px-3 py-1.5 rounded bg-black/80 border border-white/20 text-xs font-mono text-white">
+              CVV {card.cvv}
+            </div>
+          </div>
+          <div className="px-6 flex items-center justify-between text-[10px] text-white/60">
+            <span>MindGraph Obsidian Network</span>
+            <span>{card.tier}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between px-1 text-[10px] text-[#71717A]">
+        <span>Drag to rotate 360°</span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setRot((p) => ({ x: p.x, y: p.y + 180 }))}
+            className="hover:text-[#E4E4E7] transition-colors"
+          >
+            Flip 180°
+          </button>
+          <button
+            type="button"
+            onClick={() => setRot({ x: 0, y: 0 })}
+            className="hover:text-[#E4E4E7] transition-colors"
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
   const [phase, setPhase] = useState<'intro' | 'opening' | 'ready'>('intro');
   const [scrollY, setScrollY] = useState(0);
@@ -177,85 +379,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
         })}
       </section>
 
-      {/* Shiny Purple & Obsidian ATM Cards: Aisha & Gaurav */}
-      <section className="max-w-4xl mx-auto pb-16 pt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
-        {[
-          {
-            name: 'AISHA',
-            role: 'AI & Systems Architect',
-            tier: 'BLACK TIER',
-            focus: 'Neural Mesh • Knowledge Graph',
-            last4: '4821',
-            valid: '12/30',
-          },
-          {
-            name: 'GAURAV',
-            role: 'Full-Stack & Cloud Lead',
-            tier: 'OBSIDIAN TIER',
-            focus: '3D Engine • Supabase Vault',
-            last4: '9047',
-            valid: '12/30',
-          },
-        ].map((card) => (
-          <div
-            key={card.name}
-            className="relative aspect-[1.586/1] overflow-hidden rounded-2xl p-6 flex flex-col justify-between border border-purple-400/35 backdrop-blur-xl transition-all duration-300 hover:scale-[1.02] hover:border-purple-300/65 shadow-[0_24px_60px_rgba(147,51,234,0.28)]"
-            style={{
-              background:
-                'linear-gradient(135deg, rgba(14, 10, 22, 0.96) 0%, rgba(5, 5, 8, 0.98) 48%, rgba(107, 33, 168, 0.45) 100%)',
-            }}
-          >
-            {/* Glossy metallic sheen */}
-            <div
-              className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full blur-2xl"
-              style={{
-                background: 'radial-gradient(circle, rgba(192, 132, 252, 0.34) 0%, rgba(0, 0, 0, 0) 70%)',
-              }}
-            />
-
-            {/* Top row: Brand, Tier & Contactless */}
-            <div className="relative z-10 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold tracking-[0.22em] text-purple-200/90 uppercase">
-                  MindGraph
-                </span>
-                <span className="text-[9px] px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/35 text-purple-200 tracking-wider">
-                  {card.tier}
-                </span>
-              </div>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-5 h-5 text-purple-300/80">
-                <path d="M8.5 16.5a5 5 0 0 1 0-9" strokeLinecap="round" />
-                <path d="M12 19a8.5 8.5 0 0 1 0-14" strokeLinecap="round" />
-                <path d="M15.5 21.5a12 12 0 0 1 0-19" strokeLinecap="round" />
-              </svg>
-            </div>
-
-            {/* EMV Metallic Chip + Role */}
-            <div className="relative z-10 flex items-center justify-between gap-3">
-              <div className="w-11 h-8 rounded-md bg-gradient-to-br from-purple-200/80 via-zinc-300/70 to-purple-400/60 border border-white/30 shadow-inner shrink-0" />
-              <div className="text-right">
-                <p className="text-xs font-semibold text-purple-100">{card.role}</p>
-                <p className="text-[10px] text-purple-300/75">{card.focus}</p>
-              </div>
-            </div>
-
-            {/* Card Number & Holder */}
-            <div className="relative z-10 space-y-2.5">
-              <p className="font-mono text-sm sm:text-base tracking-[0.2em] text-[#FAF5FF]/90">
-                •••• •••• •••• {card.last4}
-              </p>
-              <div className="flex items-end justify-between">
-                <div>
-                  <p className="text-[9px] uppercase tracking-widest text-purple-300/60">Card Holder</p>
-                  <p className="text-sm font-bold tracking-[0.16em] text-[#FAF5FF]">{card.name}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-[9px] uppercase tracking-widest text-purple-300/60">Valid Thru</p>
-                  <p className="text-xs font-mono text-purple-100">{card.valid}</p>
-                </div>
-              </div>
-            </div>
-          </div>
+      {/* Fully 3D Rotatable Combo-Color ATM Cards: Aisha & Gaurav */}
+      <section className="max-w-4xl mx-auto pb-16 pt-4 grid grid-cols-1 md:grid-cols-2 gap-8">
+        {ATM_CARDS.map((card) => (
+          <RotatableAtmCard key={card.name} card={card} />
         ))}
       </section>
     </div>
