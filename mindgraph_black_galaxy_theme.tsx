@@ -462,17 +462,6 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
       }
       ctx.globalAlpha = 1;
 
-      // Tilted spinning purple accretion ring
-      ctx.save();
-      ctx.translate(bhX, bhY);
-      ctx.rotate(-0.24 + Math.sin(t * 0.25) * 0.04);
-      ctx.strokeStyle = 'rgba(216, 180, 254, 0.45)';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, bhR * 2.25, bhR * 0.65, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
       // Pitch-black event horizon core
       ctx.fillStyle = '#000000';
       ctx.beginPath();
