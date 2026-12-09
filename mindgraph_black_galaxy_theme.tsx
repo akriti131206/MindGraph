@@ -10,6 +10,7 @@ import React, {
 import { DeveloperHub } from './src/DeveloperHub';
 import { LandingPage } from './src/LandingPage';
 import { AuthGate } from './src/AuthGate';
+import { SubjectManager } from './src/SubjectManager';
 import { supabase } from './src/supabaseClient';
 
 // ============================================================================
@@ -83,16 +84,28 @@ const Wand2 = makeIcon(<><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2
 
 const STORAGE_KEY = 'mindgraph_black_galaxy_v2';
 
-const CATEGORIES = [
-  { name: 'Artificial Intelligence', color: '#A78BFA', glow: 'rgba(167,139,250,0.35)', bg: 'rgba(167,139,250,0.1)', border: 'rgba(167,139,250,0.28)' },
-  { name: 'Computer Science', color: '#38BDF8', glow: 'rgba(56,189,248,0.35)', bg: 'rgba(56,189,248,0.1)', border: 'rgba(56,189,248,0.28)' },
-  { name: 'Space Research', color: '#F472B6', glow: 'rgba(244,114,182,0.35)', bg: 'rgba(244,114,182,0.1)', border: 'rgba(244,114,182,0.28)' },
-  { name: 'Mathematics', color: '#E2E8F0', glow: 'rgba(226,232,240,0.3)', bg: 'rgba(226,232,240,0.08)', border: 'rgba(226,232,240,0.22)' },
-  { name: 'Software Engineering', color: '#34D399', glow: 'rgba(52,211,153,0.35)', bg: 'rgba(52,211,153,0.1)', border: 'rgba(52,211,153,0.28)' },
-  { name: 'Personal Ideas', color: '#F59E0B', glow: 'rgba(245,158,11,0.35)', bg: 'rgba(245,158,11,0.1)', border: 'rgba(245,158,11,0.28)' },
-];
+const SUBJECT_PALETTE = ['#A78BFA', '#38BDF8', '#34D399', '#F472B6', '#F59E0B', '#E4E4E7', '#FB7185', '#818CF8', '#2DD4BF'];
 
-const getCategoryMeta = (name) => CATEGORIES.find((c) => c.name === name) || CATEGORIES[0];
+const INITIAL_SUBJECTS = [];
+
+const hashColorFor = (name = '') => {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return SUBJECT_PALETTE[h % SUBJECT_PALETTE.length];
+};
+
+const getCategoryMeta = (name, subjects = []) => {
+  const found = (subjects || []).find((s) => s.name === name);
+  const color = found?.color || hashColorFor(name || 'General');
+  return {
+    name: name || 'Uncategorized',
+    color,
+    glow: `${color}55`,
+    bg: `${color}1A`,
+    border: `${color}44`,
+    icon: found?.icon || '📚',
+  };
+};
 
 const ACCENT_PRESETS = {
   starlight: { name: 'Starlight Silver & Ice', primary: '#F8FAFC', secondary: '#38BDF8', glow: 'rgba(56,189,248,0.28)' },
@@ -141,6 +154,7 @@ const INITIAL_SETTINGS = {
 
 const getDefaultState = () => ({
   knowledgeItems: INITIAL_KNOWLEDGE_ITEMS,
+  subjects: INITIAL_SUBJECTS,
   meshNodes: INITIAL_MESH_NODES,
   meshWires: INITIAL_MESH_WIRES,
   discoveries: INITIAL_DISCOVERIES,
@@ -600,14 +614,15 @@ const MindGraphLogo = ({ size = 26, accent = '#F8FAFC' }) => (
 );
 
 const CategoryBadge = ({ category }) => {
-  const meta = getCategoryMeta(category);
+  const { state } = useWorkspace();
+  const meta = getCategoryMeta(category, state?.subjects);
   return (
     <span
       className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap"
       style={{ backgroundColor: meta.bg, color: meta.color, border: `1px solid ${meta.border}` }}
     >
       <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: meta.color }} />
-      {category}
+      {category || 'Uncategorized'}
     </span>
   );
 };
@@ -675,66 +690,120 @@ const ToastContainer = ({ toasts, onDismiss }) => (
 // 7. HIGH-CRAFT CUSTOM SVG ANALYTICS CHARTS (BLACK GALAXY MONOCHROME + ACCENTS)
 // ============================================================================
 
-const KnowledgeDonutChart = ({ items }) => {
-  const aiCount = items.filter((i) => i.category === 'Artificial Intelligence').length;
-  const csCount = items.filter((i) => i.category === 'Computer Science' || i.category === 'Software Engineering').length;
-  const otherCount = Math.max(1, items.length - aiCount - csCount);
-  const total = Math.max(1, aiCount + csCount + otherCount);
+const KnowledgeDonutChart = ({ items, subjects = [], onAddKnowledge, onAddSubject }) => {
+  const [hovered, setHovered] = useState(null);
+  const total = items.length;
 
-  const p1 = Math.round((aiCount / total) * 100);
-  const p2 = Math.round((csCount / total) * 100);
-  const p3 = Math.max(0, 100 - p1 - p2);
+  if (total === 0) {
+    return (
+      <div className="py-5 text-center space-y-2.5">
+        <p className="text-xs font-medium text-[#E4E4E7]">No knowledge items yet</p>
+        <p className="text-[11px] text-[#71717A]">
+          Add your first note, PDF, or subject to see live distribution.
+        </p>
+        <div className="flex items-center justify-center gap-2 pt-1">
+          {onAddKnowledge && (
+            <button
+              onClick={onAddKnowledge}
+              className="px-3 py-1.5 rounded-lg bg-[#F4F4F5] text-[#050507] text-[11px] font-semibold hover:bg-white"
+            >
+              + Add Knowledge
+            </button>
+          )}
+          {onAddSubject && (
+            <button
+              onClick={onAddSubject}
+              className="px-3 py-1.5 rounded-lg bg-black border border-white/[0.14] text-[#E4E4E7] text-[11px] hover:border-white/[0.3]"
+            >
+              + Add Subject
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Group items dynamically by their actual subject/category
+  const countsMap = {};
+  items.forEach((it) => {
+    const key = (it.category || 'Uncategorized').trim();
+    countsMap[key] = (countsMap[key] || 0) + 1;
+  });
+
+  const entries = Object.entries(countsMap)
+    .map(([name, count]) => {
+      const meta = getCategoryMeta(name, subjects);
+      const pct = Math.round((count / total) * 100);
+      return { name, count, pct, color: meta.color };
+    })
+    .sort((a, b) => b.count - a.count);
 
   const r = 46;
   const c = 2 * Math.PI * r;
-  const seg1 = (p1 / 100) * c;
-  const seg2 = (p2 / 100) * c;
-  const seg3 = (p3 / 100) * c;
+  let runningOffset = 0;
 
   return (
-    <div className="flex items-center justify-between gap-4 pt-1">
-      <svg width="132" height="132" viewBox="0 0 132 132" className="shrink-0">
-        <defs>
-          <pattern id="bgDiagHatch" width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
-            <line x1="0" y1="0" x2="0" y2="6" stroke="#52525B" strokeWidth="2" />
-          </pattern>
-        </defs>
-        <circle cx="66" cy="66" r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="17" />
-        <circle
-          cx="66" cy="66" r={r} fill="none" stroke="url(#bgDiagHatch)" strokeWidth="17"
-          strokeDasharray={`${Math.max(0, seg3 - 4)} ${c}`}
-          strokeDashoffset={-(seg1 + seg2)}
-          transform="rotate(-90 66 66)"
-        />
-        <circle
-          cx="66" cy="66" r={r} fill="none" stroke="#38BDF8" strokeWidth="17"
-          strokeDasharray={`${Math.max(0, seg2 - 4)} ${c}`}
-          strokeDashoffset={-seg1}
-          transform="rotate(-90 66 66)"
-        />
-        <circle
-          cx="66" cy="66" r={r} fill="none" stroke="#E2E8F0" strokeWidth="17"
-          strokeDasharray={`${Math.max(0, seg1 - 4)} ${c}`}
-          strokeDashoffset={0}
-          transform="rotate(-90 66 66)"
-        />
-        <text x="66" y="63" textAnchor="middle" fill="#F8FAFC" fontSize="18" fontWeight="600">{items.length}</text>
-        <text x="66" y="78" textAnchor="middle" fill="#71717A" fontSize="9.5">ITEMS</text>
-      </svg>
+    <div className="space-y-3 pt-1">
+      <div className="flex items-center justify-between gap-4">
+        <svg width="132" height="132" viewBox="0 0 132 132" className="shrink-0">
+          <circle cx="66" cy="66" r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="17" />
+          {entries.map((seg) => {
+            const segLen = (seg.count / total) * c;
+            const dashOffset = -runningOffset;
+            runningOffset += segLen;
+            const isHovered = hovered?.name === seg.name;
+            return (
+              <circle
+                key={seg.name}
+                cx="66"
+                cy="66"
+                r={r}
+                fill="none"
+                stroke={seg.color}
+                strokeWidth={isHovered ? 20 : 17}
+                strokeDasharray={`${Math.max(1, segLen - 3)} ${c}`}
+                strokeDashoffset={dashOffset}
+                transform="rotate(-90 66 66)"
+                className="cursor-pointer transition-all duration-150"
+                opacity={hovered && !isHovered ? 0.45 : 1}
+                onMouseEnter={() => setHovered(seg)}
+                onMouseLeave={() => setHovered(null)}
+              />
+            );
+          })}
+          <text x="66" y="61" textAnchor="middle" fill="#F8FAFC" fontSize="17" fontWeight="700">
+            {hovered ? `${hovered.pct}%` : total}
+          </text>
+          <text x="66" y="77" textAnchor="middle" fill="#94A3B8" fontSize="9">
+            {hovered ? hovered.name.slice(0, 12) : 'ITEMS'}
+          </text>
+        </svg>
 
-      <div className="space-y-2.5 flex-1">
-        <div className="border-l-2 border-[#E2E8F0] pl-2.5">
-          <p className="text-base font-semibold text-[#F8FAFC] leading-none">{p1}%</p>
-          <p className="text-[11px] text-[#94A3B8] mt-0.5">AI & ML</p>
+        <div className="space-y-2 flex-1 min-w-0 max-h-36 overflow-y-auto pr-1">
+          {entries.map((seg) => (
+            <div
+              key={seg.name}
+              onMouseEnter={() => setHovered(seg)}
+              onMouseLeave={() => setHovered(null)}
+              className="pl-2.5 cursor-pointer transition-opacity"
+              style={{
+                borderLeft: `2px solid ${seg.color}`,
+                opacity: hovered && hovered.name !== seg.name ? 0.5 : 1,
+              }}
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-sm font-semibold text-[#F8FAFC] leading-none">{seg.pct}%</p>
+                <span className="text-[10px] text-[#71717A]">{seg.count} items</span>
+              </div>
+              <p className="text-[11px] text-[#94A3B8] mt-0.5 truncate">{seg.name}</p>
+            </div>
+          ))}
         </div>
-        <div className="border-l-2 border-[#38BDF8] pl-2.5">
-          <p className="text-base font-semibold text-[#F8FAFC] leading-none">{p2}%</p>
-          <p className="text-[11px] text-[#94A3B8] mt-0.5">Systems & CS</p>
-        </div>
-        <div className="border-l-2 border-[#52525B] pl-2.5">
-          <p className="text-base font-semibold text-[#F8FAFC] leading-none">{p3}%</p>
-          <p className="text-[11px] text-[#94A3B8] mt-0.5">Space & Ideas</p>
-        </div>
+      </div>
+
+      <div className="flex items-center justify-between pt-2 border-t border-white/[0.06] text-[10px] text-[#71717A]">
+        <span>{entries.length} active {entries.length === 1 ? 'subject' : 'subjects'}</span>
+        <span>Top: {entries[0]?.name}</span>
       </div>
     </div>
   );
@@ -1374,7 +1443,7 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
               const isEnergized = activeNodeIds.includes(node.id);
               const isConcept = node.type === 'CONCEPT';
               const isSource = node.type.endsWith('_INPUT');
-              const catMeta = getCategoryMeta(node.data?.category || 'Artificial Intelligence');
+              const catMeta = getCategoryMeta(node.data?.category || 'General', state.subjects);
               const headerColor = isConcept ? catMeta.color : isSource ? '#F472B6' : '#38BDF8';
 
               return (
@@ -1737,9 +1806,19 @@ const DashboardPage = ({ onNavigate, onLaunchPdfScanner, onSelectItem }) => {
         <div className="p-5 rounded-2xl bg-[#06060A]/85 backdrop-blur-xl border border-white/[0.08]">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-semibold text-[#F8FAFC]">Knowledge Distribution</h2>
-            <span className="text-[10px] px-2 py-0.5 rounded bg-white/[0.06] text-[#38BDF8] border border-white/[0.08]">Live</span>
+            <button
+              onClick={() => onNavigate('subjects')}
+              className="text-[10px] px-2.5 py-1 rounded-lg bg-[#F4F4F5] text-[#050507] font-semibold hover:bg-white transition-colors"
+            >
+              + Add Subject
+            </button>
           </div>
-          <KnowledgeDonutChart items={state.knowledgeItems} />
+          <KnowledgeDonutChart
+            items={state.knowledgeItems}
+            subjects={state.subjects}
+            onAddKnowledge={() => onOpenCapture('note')}
+            onAddSubject={() => onNavigate('subjects')}
+          />
         </div>
 
         <div className="p-5 rounded-2xl bg-[#06060A]/85 backdrop-blur-xl border border-white/[0.08]">
@@ -2243,8 +2322,10 @@ const SmartSearchPage = ({ initialQuery, onClearInitial, onOpenDoc }) => {
             <button onClick={() => setMode('semantic')} className={`px-3 py-1.5 rounded-lg text-xs font-medium ${mode === 'semantic' ? 'bg-[#F8FAFC] text-black' : 'text-[#94A3B8]'}`}>Semantic</button>
           </div>
           <select value={cat} onChange={(e) => setCat(e.target.value)} className="px-3 py-2 rounded-xl text-xs bg-black border border-white/[0.08] text-[#F8FAFC]">
-            <option value="All">All Categories</option>
-            {CATEGORIES.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+            <option value="All">All Subjects</option>
+            {Array.from(new Set([...(state.subjects || []).map((s) => s.name), ...state.knowledgeItems.map((i) => i.category).filter(Boolean)])).map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
           </select>
         </div>
 
@@ -2550,9 +2631,9 @@ const SettingsPage = () => {
 // ============================================================================
 
 const CaptureModal = ({ mode, editItem, onClose }) => {
-  const { addKnowledgeItem, updateKnowledgeItem } = useWorkspace();
+  const { state, addKnowledgeItem, updateKnowledgeItem, addSubject } = useWorkspace();
   const [title, setTitle] = useState(editItem?.title || '');
-  const [category, setCategory] = useState(editItem?.category || 'Artificial Intelligence');
+  const [category, setCategory] = useState(editItem?.category || (state.subjects?.[0]?.name || 'General'));
   const [url, setUrl] = useState(editItem?.url || '');
   const [summary, setSummary] = useState(editItem?.summary || '');
   const [content, setContent] = useState(editItem?.content || '');
@@ -2564,17 +2645,21 @@ const CaptureModal = ({ mode, editItem, onClose }) => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!title.trim()) return;
+    const subjName = category.trim() || 'General';
+    if (!(state.subjects || []).some((s) => s.name.toLowerCase() === subjName.toLowerCase())) {
+      addSubject({ name: subjName, description: '', color: hashColorFor(subjName), icon: '📚', subcategories: [] });
+    }
     const payload = {
       title: title.trim(),
-      category,
+      category: subjName,
       sourceType: activeType,
       url,
       fileName: fileName || (activeType === 'PDF' ? `${title.trim().replace(/\s+/g, '_')}.pdf` : ''),
       fileSize: activeType === 'PDF' ? '1.6 MB' : activeType === 'URL' ? 'Web Article' : '12 KB',
       summary: summary.trim() || content.trim().slice(0, 120) || 'Captured in MindGraph.',
       content: content.trim() || summary.trim(),
-      tags: [category.toLowerCase().split(' ')[0], activeType.toLowerCase()],
-      concepts: ['Artificial Intelligence']
+      tags: [subjName.toLowerCase().split(' ')[0], activeType.toLowerCase()],
+      concepts: [subjName]
     };
     if (editItem) updateKnowledgeItem(editItem.id, payload);
     else addKnowledgeItem(payload);
@@ -2610,9 +2695,21 @@ const CaptureModal = ({ mode, editItem, onClose }) => {
 
         <div className="grid grid-cols-2 gap-2.5">
           <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title *" className="px-3 py-2 rounded-lg text-xs bg-black border border-white/[0.08] text-[#F8FAFC]" />
-          <select value={category} onChange={(e) => setCategory(e.target.value)} className="px-3 py-2 rounded-lg text-xs bg-black border border-white/[0.08] text-[#F8FAFC]">
-            {CATEGORIES.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
-          </select>
+          <div>
+            <input
+              type="text"
+              list="mindgraph-subject-list"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              placeholder="Subject (type or pick)..."
+              className="w-full px-3 py-2 rounded-lg text-xs bg-black border border-white/[0.08] text-[#F8FAFC]"
+            />
+            <datalist id="mindgraph-subject-list">
+              {(state.subjects || []).map((s) => (
+                <option key={s.id} value={s.name} />
+              ))}
+            </datalist>
+          </div>
         </div>
 
         <input type="text" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Short summary" className="w-full px-3 py-2 rounded-lg text-xs bg-black border border-white/[0.08] text-[#F8FAFC]" />
@@ -2635,6 +2732,7 @@ const NAV_ITEMS = [
   { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
   { id: 'graph', label: 'Galaxy Mesh', icon: Orbit },
   { id: 'knowledge', label: 'My Knowledge', icon: Library },
+  { id: 'subjects', label: 'Subjects', icon: Library },
   { id: 'ask', label: 'Ask MindGraph', icon: Sparkles },
   { id: 'search', label: 'Smart Search', icon: Search },
   { id: 'discover', label: 'Discover', icon: Compass },
@@ -2767,6 +2865,54 @@ export default function App() {
         setState((p) => ({ ...p, searchHistory: [q, ...p.searchHistory.filter((x) => x !== q)].slice(0, 8) }));
       },
       clearSearchHistory: () => setState((p) => ({ ...p, searchHistory: [] })),
+      addSubject: (subj) => {
+        const clean = subj.name.trim();
+        if (!clean) return;
+        setState((p) => {
+          const existing = p.subjects || [];
+          if (existing.some((s) => s.name.toLowerCase() === clean.toLowerCase())) return p;
+          return {
+            ...p,
+            subjects: [
+              {
+                id: `subj-${Date.now()}`,
+                createdAt: new Date().toISOString(),
+                subcategories: [],
+                description: '',
+                icon: '📚',
+                color: hashColorFor(clean),
+                ...subj,
+                name: clean,
+              },
+              ...existing,
+            ],
+          };
+        });
+        addToast(`Subject "${clean}" created.`);
+      },
+      updateSubject: (id, patch) => {
+        setState((p) => {
+          const oldSubj = (p.subjects || []).find((s) => s.id === id);
+          const nextSubjects = (p.subjects || []).map((s) => (s.id === id ? { ...s, ...patch } : s));
+          const nextItems =
+            oldSubj && patch.name && patch.name !== oldSubj.name
+              ? p.knowledgeItems.map((it) => (it.category === oldSubj.name ? { ...it, category: patch.name } : it))
+              : p.knowledgeItems;
+          return { ...p, subjects: nextSubjects, knowledgeItems: nextItems };
+        });
+        addToast('Subject updated.');
+      },
+      deleteSubject: (id) => {
+        setState((p) => ({ ...p, subjects: (p.subjects || []).filter((s) => s.id !== id) }));
+        addToast('Subject deleted.');
+      },
+      moveItemSubject: (itemId, newSubjectName) => {
+        setState((p) => ({
+          ...p,
+          knowledgeItems: p.knowledgeItems.map((it) => (it.id === itemId ? { ...it, category: newSubjectName } : it)),
+        }));
+        addToast(`Moved item to "${newSubjectName}".`);
+      },
       createCollection: (col) => {
         setState((p) => ({ ...p, collections: [{ id: `col-${Date.now()}`, itemIds: [], ...col }, ...p.collections] }));
         addToast(`Collection "${col.name}" created.`);
@@ -3029,6 +3175,17 @@ export default function App() {
                   setSelectedDoc(doc);
                   setActivePage('knowledge');
                 }}
+              />
+            )}
+            {activePage === 'subjects' && (
+              <SubjectManager
+                subjects={state.subjects || []}
+                knowledgeItems={state.knowledgeItems}
+                onAddSubject={ctxValue.addSubject}
+                onUpdateSubject={ctxValue.updateSubject}
+                onDeleteSubject={ctxValue.deleteSubject}
+                onMoveItemSubject={ctxValue.moveItemSubject}
+                onOpenCapture={() => setCaptureMode('note')}
               />
             )}
             {activePage === 'developer' && <DeveloperHub onToast={addToast} />}
