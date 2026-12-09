@@ -286,6 +286,17 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
       tilt: 0.34 + Math.random() * 0.08
     }));
 
+    // Gravitational infall particles inhaled and accelerated by the center purple black hole
+    const infallColors = ['#E9D5FF', '#C084FC', '#A855F7', '#7E22CE', '#D4D4D8'];
+    const infallParticles = Array.from({ length: 180 }, (_, i) => ({
+      angle: Math.random() * Math.PI * 2,
+      radius: 46 + Math.random() * Math.max(window.innerWidth, window.innerHeight) * 0.55,
+      baseSpeed: 0.004 + Math.random() * 0.007,
+      inward: 0.35 + Math.random() * 0.85,
+      size: 0.8 + Math.random() * 1.6,
+      color: infallColors[i % infallColors.length],
+    }));
+
     const accentRgb =
       accentKey === 'event-horizon'
         ? { c1: [161, 161, 170], c2: [82, 82, 91] }
@@ -397,29 +408,68 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
       ctx.fillStyle = veil;
       ctx.fillRect(0, 0, width, height);
 
-      // Small Purple Black Hole with Gravitational Lensing & Accretion Ring
-      const bhX = width * 0.78 - mx * 0.7;
-      const bhY = height * 0.28 - my * 0.7;
-      const bhR = 32;
+      // Center Purple Black Hole inhaling and accelerating particles inward
+      const bhX = width * 0.5 - mx * 0.45;
+      const bhY = height * 0.5 - my * 0.45;
+      const bhR = 36;
+      const maxR = Math.max(width, height) * 0.62;
 
-      const bhHalo = ctx.createRadialGradient(bhX, bhY, bhR * 0.85, bhX, bhY, bhR * 3.6);
-      bhHalo.addColorStop(0, 'rgba(192, 132, 252, 0.32)');
-      bhHalo.addColorStop(0.3, 'rgba(147, 51, 234, 0.18)');
-      bhHalo.addColorStop(0.65, 'rgba(88, 28, 135, 0.08)');
+      const bhHalo = ctx.createRadialGradient(bhX, bhY, bhR * 0.85, bhX, bhY, bhR * 4.2);
+      bhHalo.addColorStop(0, 'rgba(192, 132, 252, 0.38)');
+      bhHalo.addColorStop(0.28, 'rgba(147, 51, 234, 0.22)');
+      bhHalo.addColorStop(0.6, 'rgba(88, 28, 135, 0.09)');
       bhHalo.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = bhHalo;
       ctx.beginPath();
-      ctx.arc(bhX, bhY, bhR * 3.6, 0, Math.PI * 2);
+      ctx.arc(bhX, bhY, bhR * 4.2, 0, Math.PI * 2);
       ctx.fill();
+
+      // Inhale & accelerate particles along a 3D-tilted spiral into the event horizon
+      for (let p = 0; p < infallParticles.length; p++) {
+        const ip = infallParticles[p];
+        const prevAngle = ip.angle;
+        const prevRadius = ip.radius;
+
+        // Stronger gravitational acceleration as radius approaches the black hole
+        const gravityBoost = Math.pow(220 / Math.max(26, ip.radius), 1.35);
+        ip.angle += ip.baseSpeed * (1 + gravityBoost * 1.65);
+        ip.radius -= ip.inward * (0.45 + gravityBoost * 0.9);
+
+        if (ip.radius <= bhR * 0.92) {
+          ip.radius = maxR * (0.75 + Math.random() * 0.35);
+          ip.angle = Math.random() * Math.PI * 2;
+          continue;
+        }
+
+        const px = bhX + Math.cos(ip.angle) * ip.radius;
+        const py = bhY + Math.sin(ip.angle) * ip.radius * 0.72;
+        const prevX = bhX + Math.cos(prevAngle) * prevRadius;
+        const prevY = bhY + Math.sin(prevAngle) * prevRadius * 0.72;
+
+        const heat = Math.min(1, 0.25 + gravityBoost * 0.35);
+        ctx.globalAlpha = heat;
+        ctx.strokeStyle = ip.color;
+        ctx.lineWidth = ip.size * (0.9 + Math.min(1.4, gravityBoost * 0.25));
+        ctx.beginPath();
+        ctx.moveTo(prevX, prevY);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+
+        ctx.fillStyle = ip.color;
+        ctx.beginPath();
+        ctx.arc(px, py, ip.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
 
       // Tilted spinning purple accretion ring
       ctx.save();
       ctx.translate(bhX, bhY);
-      ctx.rotate(-0.28 + Math.sin(t * 0.2) * 0.04);
-      ctx.strokeStyle = 'rgba(192, 132, 252, 0.42)';
-      ctx.lineWidth = 2.2;
+      ctx.rotate(-0.24 + Math.sin(t * 0.25) * 0.04);
+      ctx.strokeStyle = 'rgba(216, 180, 254, 0.45)';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.ellipse(0, 0, bhR * 2.1, bhR * 0.62, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, bhR * 2.25, bhR * 0.65, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
@@ -428,26 +478,9 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
       ctx.beginPath();
       ctx.arc(bhX, bhY, bhR, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(216, 180, 254, 0.45)';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(216, 180, 254, 0.6)';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
-
-      // Soft drifting obsidian gas particles
-      for (let p = 0; p < 55; p++) {
-        const px = ((p * 97.3 + t * (14 + (p % 5) * 3) + mx * 0.8) % (width + 80)) - 40;
-        const waveY =
-          height * (0.25 + ((p * 37) % 55) / 100) +
-          Math.sin(px * 0.003 + t * 0.4 + p) * 36 +
-          my * 0.5;
-        const pRadius = 12 + (p % 7) * 5;
-        const gasGrad = ctx.createRadialGradient(px, waveY, 0, px, waveY, pRadius);
-        gasGrad.addColorStop(0, p % 2 === 0 ? 'rgba(161, 161, 170, 0.07)' : 'rgba(63, 63, 70, 0.11)');
-        gasGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = gasGrad;
-        ctx.beginPath();
-        ctx.arc(px, waveY, pRadius, 0, Math.PI * 2);
-        ctx.fill();
-      }
 
       // Interactive 3D neural constellation with mouse yaw/pitch, dynamic edges & cursor pull
       const cx = width * 0.5;
