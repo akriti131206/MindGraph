@@ -20,5 +20,11 @@ export default defineConfig({
   ],
   server: {
     allowedHosts: true,
+    proxy: {
+      '/api/drive': {
+        target: 'http://localhost:5175',
+        changeOrigin: true,
+      },
+    },
   },
 });

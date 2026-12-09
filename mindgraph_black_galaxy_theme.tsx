@@ -12,6 +12,7 @@ import { LandingPage } from './src/LandingPage';
 import { AuthGate } from './src/AuthGate';
 import { SubjectManager } from './src/SubjectManager';
 import { SmartSearch } from './src/SmartSearch';
+import { GoogleDriveSection } from './src/GoogleDriveSection';
 import { supabase } from './src/supabaseClient';
 
 // ============================================================================
@@ -2528,7 +2529,7 @@ const CollectionsPage = ({ onOpenDoc }) => {
 // ============================================================================
 
 const SettingsPage = () => {
-  const { state, updateSettings, resetWorkspace, addToast } = useWorkspace();
+  const { state, updateSettings, resetWorkspace, addToast, addKnowledgeItem, addSubject } = useWorkspace();
   const [profile, setProfile] = useState(state.settings.profile);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -2611,6 +2612,29 @@ const SettingsPage = () => {
           </button>
         </div>
       </div>
+
+      <GoogleDriveSection
+        subjects={state.subjects || []}
+        onToast={addToast}
+        onImportToKnowledge={(df) => {
+          const subj = df.subject_id || 'General';
+          if (!(state.subjects || []).some((s) => s.name.toLowerCase() === subj.toLowerCase())) {
+            addSubject({ name: subj, description: '', color: hashColorFor(subj), icon: '📁', subcategories: [] });
+          }
+          addKnowledgeItem({
+            title: df.file_name,
+            category: subj,
+            sourceType: df.mime_type?.includes('pdf') ? 'PDF' : 'URL',
+            url: df.drive_url,
+            fileName: df.file_name,
+            fileSize: `${Math.max(1, Math.round((df.file_size || 0) / 1024))} KB`,
+            summary: df.extracted_text ? df.extracted_text.slice(0, 140) : `Google Drive file (${df.processing_status})`,
+            content: df.extracted_text || `Stored in Google Drive: ${df.drive_url}`,
+            tags: ['google-drive', subj.toLowerCase().split(' ')[0]],
+            concepts: [subj],
+          });
+        }}
+      />
 
       <ConfirmationDialog
         open={confirmReset}
@@ -3231,7 +3255,30 @@ export default function App() {
         </div>
 
         <CaptureModal mode={captureMode} editItem={editItem} onClose={() => { setCaptureMode(null); setEditItem(null); }} />
-        <ConfirmationDialog
+        <GoogleDriveSection
+        subjects={state.subjects || []}
+        onToast={addToast}
+        onImportToKnowledge={(df) => {
+          const subj = df.subject_id || 'General';
+          if (!(state.subjects || []).some((s) => s.name.toLowerCase() === subj.toLowerCase())) {
+            addSubject({ name: subj, description: '', color: hashColorFor(subj), icon: '📁', subcategories: [] });
+          }
+          addKnowledgeItem({
+            title: df.file_name,
+            category: subj,
+            sourceType: df.mime_type?.includes('pdf') ? 'PDF' : 'URL',
+            url: df.drive_url,
+            fileName: df.file_name,
+            fileSize: `${Math.max(1, Math.round((df.file_size || 0) / 1024))} KB`,
+            summary: df.extracted_text ? df.extracted_text.slice(0, 140) : `Google Drive file (${df.processing_status})`,
+            content: df.extracted_text || `Stored in Google Drive: ${df.drive_url}`,
+            tags: ['google-drive', subj.toLowerCase().split(' ')[0]],
+            concepts: [subj],
+          });
+        }}
+      />
+
+      <ConfirmationDialog
           open={!!deleteTarget}
           title="Delete Knowledge Item?"
           description={`Remove "${deleteTarget?.title}" from your MindGraph library?`}
