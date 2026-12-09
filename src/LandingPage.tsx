@@ -8,22 +8,30 @@ const SHOWCASE_COMPONENTS = [
   {
     id: 'mesh',
     title: '3D Galaxy Simulation',
+    past: 'Static Folders',
+    future: 'Live 3D Node Mesh',
     action: 'Open',
   },
   {
     id: 'graph',
     title: 'Knowledge Graph',
+    past: 'Isolated Notes',
+    future: 'Connected Constellation',
     action: 'Open',
   },
   {
     id: 'developer',
     title: 'Developer & Git',
+    past: 'Local Clones',
+    future: 'Cloud-Synced Repos',
     action: 'Open',
   },
   {
     id: 'vault',
     tab: 'developer',
     title: 'Secret Key Vault',
+    past: 'Plaintext .env',
+    future: 'RLS-Protected Vault',
     action: 'Open',
   },
 ];
@@ -106,9 +114,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
           opacity: phase === 'ready' ? Math.max(0.25, 1 - heroDepth * 0.65) : 0,
         }}
       >
+        <div className="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full bg-[#09090C]/90 border border-white/[0.1] text-[11px] text-[#A1A1AA]">
+          <span className="line-through text-[#52525B]">Past</span>
+          <span>→</span>
+          <span className="text-[#F4F4F5] font-semibold">Future</span>
+        </div>
         <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-[#FAFAFA] leading-tight">
           MindGraph
         </h1>
+        <p className="text-sm md:text-base text-[#A1A1AA]">
+          Upgrade static files and scattered repos into a living 3D obsidian workspace.
+        </p>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <button
             onClick={() => onEnterApp('graph')}
@@ -125,7 +141,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
         </div>
       </section>
 
-      {/* 3D Scrollable Component Layers */}
+      {/* 3D Scrollable Past → Future Component Layers */}
       <section className="max-w-4xl mx-auto py-12 space-y-8">
         {SHOWCASE_COMPONENTS.map((item, idx) => {
           const offset = Math.max(-1, Math.min(1, (scrollY - (idx + 1) * 220) / 380));
@@ -141,10 +157,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
                 transform: `perspective(1100px) rotateX(${rotateX}deg) translateZ(${translateZ}px)`,
               }}
             >
-              <div className="flex items-center justify-between gap-5">
-                <h2 className="text-xl md:text-2xl font-bold text-[#F4F4F5] group-hover:text-white">
-                  {item.title}
-                </h2>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <span className="line-through text-[#52525B]">{item.past}</span>
+                    <span className="text-[#71717A]">→</span>
+                    <span className="text-[#E4E4E7] font-medium">{item.future}</span>
+                  </div>
+                  <h2 className="text-xl md:text-2xl font-bold text-[#F4F4F5] group-hover:text-white">
+                    {item.title}
+                  </h2>
+                </div>
                 <span className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#111116] group-hover:bg-[#F4F4F5] text-[#E4E4E7] group-hover:text-[#050507] border border-white/[0.12] text-xs font-semibold transition-colors">
                   {item.action} →
                 </span>
