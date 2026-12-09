@@ -397,41 +397,93 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
       ctx.fillStyle = veil;
       ctx.fillRect(0, 0, width, height);
 
-      // 3D perspective starfield flying through deep space with mouse tilt
-      const cx = width * 0.5 - mx * 1.4;
-      const cy = height * 0.5 - my * 1.4;
-      const rotAngle = t * 0.04;
-      const cosR = Math.cos(rotAngle);
-      const sinR = Math.sin(rotAngle);
+      // Interactive 3D neural constellation with mouse yaw/pitch, dynamic edges & cursor pull
+      const cx = width * 0.5;
+      const cy = height * 0.5;
+      const yaw = (mouseRef.current.x - 0.5) * 0.9 + t * 0.06;
+      const pitch = (mouseRef.current.y - 0.5) * 0.6;
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
+      const cosP = Math.cos(pitch);
+      const sinP = Math.sin(pitch);
+      const cursorPxX = mouseRef.current.x * width;
+      const cursorPxY = mouseRef.current.y * height;
 
+      const projected = [];
       for (let i = 0; i < stars.length; i++) {
         const s = stars[i];
-        s.z -= 0.0018;
-        if (s.z <= 0.02) {
-          s.z = 1;
+        s.z -= 0.0014;
+        if (s.z <= 0.04) s.z = 1;
+
+        // 3D sphere/cloud coordinates centered at origin
+        const x0 = (s.x - 0.5) * 1.4;
+        const y0 = (s.y - 0.5) * 1.4;
+        const z0 = s.z - 0.5;
+
+        // Rotate around Y (yaw) and X (pitch)
+        const x1 = x0 * cosY - z0 * sinY;
+        const z1 = x0 * sinY + z0 * cosY;
+        const y2 = y0 * cosP - z1 * sinP;
+        const z2 = y0 * sinP + z1 * cosP;
+
+        const depth = z2 + 1.05;
+        if (depth <= 0.12) continue;
+
+        const perspective = 1 / depth;
+        let sx = cx + x1 * width * 0.55 * perspective;
+        let sy = cy + y2 * height * 0.55 * perspective;
+
+        // Interactive cursor magnetic pull on nearby 3D stars
+        const dxC = cursorPxX - sx;
+        const dyC = cursorPxY - sy;
+        const distC = Math.hypot(dxC, dyC);
+        if (distC < 160 && distC > 1) {
+          const pull = (1 - distC / 160) * 18;
+          sx += (dxC / distC) * pull;
+          sy += (dyC / distC) * pull;
         }
 
-        // Centered 3D coordinates with slow galaxy rotation
-        const rx = s.x - 0.5;
-        const ry = s.y - 0.5;
-        const x3d = rx * cosR - ry * sinR;
-        const y3d = rx * sinR + ry * cosR;
+        if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) continue;
 
-        const perspective = 1 / (s.z + 0.12);
-        const sx = cx + x3d * width * 0.65 * perspective;
-        const sy = cy + y3d * height * 0.65 * perspective;
+        const depthAlpha = Math.min(1, Math.max(0.12, (1.4 - depth) * 1.1));
+        const twinkle = 0.5 + 0.5 * Math.sin(t * s.speed + s.phase);
+        const radius = Math.max(0.5, s.r * perspective * 0.9);
 
-        if (sx < -20 || sx > width + 20 || sy < -20 || sy > height + 20) continue;
-
-        const depthAlpha = Math.min(1, (1 - s.z) * 1.35);
-        const twinkle = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
-        const radius = Math.max(0.4, s.r * perspective * 0.55);
+        if (i < 95) {
+          projected.push({ sx, sy, depthAlpha, distC });
+        }
 
         ctx.globalAlpha = twinkle * depthAlpha;
         ctx.fillStyle = s.color;
         ctx.beginPath();
         ctx.arc(sx, sy, radius, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      // Draw dynamic 3D constellation lines between nearby foreground nodes & cursor
+      ctx.lineWidth = 0.8;
+      for (let i = 0; i < projected.length; i++) {
+        const a = projected[i];
+        if (a.distC < 170) {
+          ctx.globalAlpha = (1 - a.distC / 170) * 0.45;
+          ctx.strokeStyle = `rgba(${accentRgb.c2.join(',')}, 0.85)`;
+          ctx.beginPath();
+          ctx.moveTo(a.sx, a.sy);
+          ctx.lineTo(cursorPxX, cursorPxY);
+          ctx.stroke();
+        }
+        for (let j = i + 1; j < projected.length; j++) {
+          const b = projected[j];
+          const d = Math.hypot(a.sx - b.sx, a.sy - b.sy);
+          if (d < 105) {
+            ctx.globalAlpha = (1 - d / 105) * 0.22 * Math.min(a.depthAlpha, b.depthAlpha);
+            ctx.strokeStyle = `rgba(${accentRgb.c1.join(',')}, 0.7)`;
+            ctx.beginPath();
+            ctx.moveTo(a.sx, a.sy);
+            ctx.lineTo(b.sx, b.sy);
+            ctx.stroke();
+          }
+        }
       }
       ctx.globalAlpha = 1;
 
