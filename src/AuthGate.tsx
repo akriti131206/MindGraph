@@ -1,0 +1,112 @@
+import React, { useState } from 'react';
+import { supabase } from './supabaseClient';
+
+interface AuthGateProps {
+  onBack?: () => void;
+  onToast?: (msg: string) => void;
+}
+
+export const AuthGate: React.FC<AuthGateProps> = ({ onBack, onToast }) => {
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      if (mode === 'login') {
+        const { error: err } = await supabase.auth.signInWithPassword({ email, password });
+        if (err) throw err;
+        onToast?.('Signed in with Supabase.');
+      } else {
+        const { error: err } = await supabase.auth.signUp({ email, password });
+        if (err) throw err;
+        onToast?.('Account created! Check your email if confirmation is enabled.');
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Authentication failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="relative z-10 min-h-screen w-full flex items-center justify-center px-6 py-10">
+      <div className="w-full max-w-md p-7 rounded-3xl bg-[#060608]/90 border border-white/[0.12] backdrop-blur-xl shadow-[0_25px_80px_rgba(0,0,0,0.9)] space-y-5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-[#0B0B0E] border border-white/[0.14] flex items-center justify-center text-[#F4F4F5] font-bold text-sm">
+              M
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-[#FAFAFA]">
+                {mode === 'login' ? 'Sign In to MindGraph' : 'Create MindGraph Account'}
+              </h2>
+              <p className="text-[11px] text-[#71717A]">Powered by Supabase Auth</p>
+            </div>
+          </div>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="text-xs text-[#A1A1AA] hover:text-white transition-colors"
+            >
+              ← Back
+            </button>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div>
+            <label className="block text-[11px] text-[#A1A1AA] mb-1">Email</label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/[0.12] text-xs text-[#F4F4F5] focus:outline-none focus:border-white/[0.35]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] text-[#A1A1AA] mb-1">Password</label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-white/[0.12] text-xs text-[#F4F4F5] focus:outline-none focus:border-white/[0.35]"
+            />
+          </div>
+
+          {error && <p className="text-xs text-red-400">{error}</p>}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-2.5 rounded-xl bg-[#F4F4F5] hover:bg-white text-[#050507] text-xs font-semibold transition-colors disabled:opacity-50"
+          >
+            {loading ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Sign Up'}
+          </button>
+        </form>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMode(mode === 'login' ? 'signup' : 'login');
+            setError('');
+          }}
+          className="w-full text-center text-xs text-[#A1A1AA] hover:text-[#FAFAFA] transition-colors"
+        >
+          {mode === 'login' ? "Don't have an account? Sign up" : 'Already have an account? Sign in'}
+        </button>
+      </div>
+    </div>
+  );
+};

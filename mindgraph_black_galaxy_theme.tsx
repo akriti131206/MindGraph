@@ -9,6 +9,8 @@ import React, {
 } from 'react';
 import { DeveloperHub } from './src/DeveloperHub';
 import { LandingPage } from './src/LandingPage';
+import { AuthGate } from './src/AuthGate';
+import { supabase } from './src/supabaseClient';
 
 // ============================================================================
 // 1. INLINE SVG ICONS (REACT 18 COMPATIBLE — ZERO EXTERNAL ICON DEPENDENCIES)
@@ -2644,6 +2646,17 @@ const NAV_ITEMS = [
 export default function App() {
   const [state, setState] = useState(() => mindGraphService.load());
   const [showLanding, setShowLanding] = useState(true);
+  const [supaUser, setSupaUser] = useState<any>(null);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      setSupaUser(data.user ?? null);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSupaUser(session?.user ?? null);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
   const [activePage, setActivePage] = useState('graph');
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -2823,6 +2836,8 @@ export default function App() {
               setShowLanding(false);
             }}
           />
+        ) : !supaUser ? (
+          <AuthGate onBack={() => setShowLanding(true)} onToast={addToast} />
         ) : (
         <>
 
