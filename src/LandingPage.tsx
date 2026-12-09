@@ -176,6 +176,37 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
           );
         })}
       </section>
+
+      {/* Shiny Purple & Obsidian Creator Cards: Aisha & Gaurav */}
+      <section className="max-w-4xl mx-auto pb-16 pt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
+        {['Aisha', 'Gaurav'].map((name) => (
+          <div
+            key={name}
+            className="relative overflow-hidden rounded-3xl p-7 border border-purple-400/30 backdrop-blur-xl transition-all duration-300 hover:scale-[1.02] hover:border-purple-300/60 shadow-[0_20px_60px_rgba(147,51,234,0.22)]"
+            style={{
+              background:
+                'linear-gradient(135deg, rgba(18, 12, 28, 0.94) 0%, rgba(7, 7, 11, 0.96) 52%, rgba(88, 28, 135, 0.38) 100%)',
+            }}
+          >
+            {/* Glossy sheen highlight */}
+            <div
+              className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full blur-2xl"
+              style={{
+                background: 'radial-gradient(circle, rgba(192, 132, 252, 0.28) 0%, rgba(0, 0, 0, 0) 70%)',
+              }}
+            />
+            <div className="relative z-10 flex items-center justify-between">
+              <div className="flex items-center gap-3.5">
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-purple-500/35 to-[#09090D] border border-purple-400/40 flex items-center justify-center text-base font-bold text-purple-200 shadow-[0_0_20px_rgba(168,85,247,0.35)]">
+                  {name[0]}
+                </div>
+                <h3 className="text-xl font-bold tracking-tight text-[#FAF5FF]">{name}</h3>
+              </div>
+              <span className="w-2.5 h-2.5 rounded-full bg-purple-400 shadow-[0_0_12px_rgba(192,132,252,0.9)]" />
+            </div>
+          </div>
+        ))}
+      </section>
     </div>
   );
 };
