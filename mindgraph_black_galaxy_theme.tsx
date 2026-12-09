@@ -411,8 +411,8 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
       // Center Purple Black Hole inhaling and accelerating particles inward
       const bhX = width * 0.5 - mx * 0.45;
       const bhY = height * 0.5 - my * 0.45;
-      const bhR = 36;
-      const maxR = Math.max(width, height) * 0.62;
+      const bhR = 78;
+      const maxR = Math.max(width, height) * 0.65;
 
       const bhHalo = ctx.createRadialGradient(bhX, bhY, bhR * 0.85, bhX, bhY, bhR * 4.2);
       bhHalo.addColorStop(0, 'rgba(192, 132, 252, 0.38)');
@@ -468,8 +468,15 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
       ctx.arc(bhX, bhY, bhR, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = 'rgba(216, 180, 254, 0.6)';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
+
+      // "PAST" label inside the black hole core
+      ctx.fillStyle = 'rgba(233, 213, 255, 0.88)';
+      ctx.font = '700 18px ui-sans-serif, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('PAST', bhX, bhY);
 
       // Interactive 3D neural constellation with mouse yaw/pitch, dynamic edges & cursor pull
       const cx = width * 0.5;
