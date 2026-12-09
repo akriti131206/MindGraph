@@ -11,24 +11,38 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onBack, onToast }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState('');
+
+  React.useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading || cooldown > 0) return;
     setError('');
     setLoading(true);
     try {
       if (mode === 'login') {
-        const { error: err } = await supabase.auth.signInWithPassword({ email, password });
+        const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (err) throw err;
         onToast?.('Signed in with Supabase.');
       } else {
-        const { error: err } = await supabase.auth.signUp({ email, password });
+        const { error: err } = await supabase.auth.signUp({ email: email.trim(), password });
         if (err) throw err;
-        onToast?.('Account created! Check your email if confirmation is enabled.');
+        onToast?.('Account created!');
       }
     } catch (err: any) {
-      setError(err?.message || 'Authentication failed');
+      const msg = err?.message || 'Authentication failed';
+      if (err?.status === 429 || msg.toLowerCase().includes('rate limit')) {
+        setCooldown(60);
+        setError('Rate limit reached. Please wait 60s, or disable "Confirm email" in Supabase Auth settings.');
+      } else {
+        setError(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -89,10 +103,16 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onBack, onToast }) => {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || cooldown > 0}
             className="w-full py-2.5 rounded-xl bg-[#F4F4F5] hover:bg-white text-[#050507] text-xs font-semibold transition-colors disabled:opacity-50"
           >
-            {loading ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Sign Up'}
+            {loading
+              ? 'Please wait...'
+              : cooldown > 0
+              ? `Wait ${cooldown}s...`
+              : mode === 'login'
+              ? 'Sign In'
+              : 'Sign Up'}
           </button>
         </form>
 
