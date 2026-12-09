@@ -1,13 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { supabase } from './supabaseClient';
-import type { Session } from '@supabase/supabase-js';
+import React, { useState } from 'react';
 
 export const AdminPanel: React.FC<{ onToast?: (msg: string) => void }> = ({ onToast }) => {
-  const [session, setSession] = useState<Session | null>(null);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
-  const [authLoading, setAuthLoading] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const [passcode, setPasscode] = useState('');
+  const [passError, setPassError] = useState('');
 
   const [method, setMethod] = useState<'GET' | 'POST' | 'PATCH' | 'DELETE'>('GET');
   const [url, setUrl] = useState(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/git_projects?select=*`);
@@ -21,37 +17,15 @@ export const AdminPanel: React.FC<{ onToast?: (msg: string) => void }> = ({ onTo
     if (onToast) onToast(msg);
   };
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session ?? null);
-      if (data.session?.access_token) {
-        setBearerToken(data.session.access_token);
-      }
-    });
-    const { data: listener } = supabase.auth.onAuthStateChange((_e, sess) => {
-      setSession(sess ?? null);
-      if (sess?.access_token) setBearerToken(sess.access_token);
-    });
-    return () => listener.subscription.unsubscribe();
-  }, []);
-
-  const handleAuth = async (e: React.FormEvent) => {
+  const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
-    setAuthLoading(true);
-    try {
-      if (authMode === 'login') {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        notify('Admin signed in.');
-      } else {
-        const { error } = await supabase.auth.signUp({ email, password });
-        if (error) throw error;
-        notify('Admin account created.');
-      }
-    } catch (err: any) {
-      notify(err?.message || 'Auth failed');
-    } finally {
-      setAuthLoading(false);
+    if (passcode === 'gg11') {
+      setUnlocked(true);
+      setPassError('');
+      setPasscode('');
+      notify('Admin Panel unlocked.');
+    } else {
+      setPassError('Incorrect password.');
     }
   };
 
@@ -93,69 +67,40 @@ export const AdminPanel: React.FC<{ onToast?: (msg: string) => void }> = ({ onTo
     }
   };
 
+  if (!unlocked) {
+    return (
+      <div className="max-w-sm mx-auto mt-10 p-6 rounded-2xl bg-[#050507]/90 border border-white/[0.1] space-y-4">
+        <div>
+          <h2 className="text-base font-semibold text-[#F8FAFC]">Admin Panel</h2>
+          <p className="text-xs text-[#94A3B8]">Enter admin password to continue.</p>
+        </div>
+        <form onSubmit={handleUnlock} className="space-y-3">
+          <input
+            type="password"
+            required
+            value={passcode}
+            onChange={(e) => setPasscode(e.target.value)}
+            placeholder="Password"
+            className="w-full px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-xs text-[#F8FAFC] focus:outline-none focus:border-[#38BDF8]"
+          />
+          {passError && <p className="text-xs text-red-400">{passError}</p>}
+          <button
+            type="submit"
+            className="w-full py-2 rounded-lg bg-[#38BDF8] text-black text-xs font-semibold hover:bg-[#7DD3FC]"
+          >
+            Unlock
+          </button>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      {/* Auth & Session Card */}
-      <div className="p-5 rounded-2xl bg-[#050507]/90 border border-white/[0.08] space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-[#F8FAFC]">Admin Panel — Auth & Session</h2>
-            <p className="text-xs text-[#94A3B8]">
-              {session ? `Active session: ${session.user.email} (${session.user.id})` : 'Not signed in'}
-            </p>
-          </div>
-          {session && (
-            <button
-              onClick={() => supabase.auth.signOut()}
-              className="px-3 py-1.5 rounded-lg bg-black border border-white/[0.12] text-xs text-[#94A3B8] hover:text-white"
-            >
-              Sign Out
-            </button>
-          )}
-        </div>
-
-        {!session && (
-          <form onSubmit={handleAuth} className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Email"
-              className="px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-xs text-[#F8FAFC]"
-            />
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Password"
-              className="px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-xs text-[#F8FAFC]"
-            />
-            <button
-              type="submit"
-              disabled={authLoading}
-              className="px-4 py-2 rounded-lg bg-[#38BDF8] text-black text-xs font-semibold hover:bg-[#7DD3FC]"
-            >
-              {authLoading ? 'Working...' : authMode === 'login' ? 'Sign In' : 'Sign Up'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setAuthMode(authMode === 'login' ? 'signup' : 'login')}
-              className="px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-xs text-[#94A3B8] hover:text-white"
-            >
-              Switch to {authMode === 'login' ? 'Sign Up' : 'Sign In'}
-            </button>
-          </form>
-        )}
-      </div>
-
-      {/* API Request Console (only visible when authenticated) */}
-      {session ? (
       <div className="p-5 rounded-2xl bg-[#050507]/90 border border-white/[0.08] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-[#F8FAFC]">API Request Console</h3>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -185,6 +130,13 @@ export const AdminPanel: React.FC<{ onToast?: (msg: string) => void }> = ({ onTo
               className="px-2 py-1 rounded bg-white/[0.06] text-[10px] text-[#94A3B8] hover:text-white"
             >
               GitHub: Repos
+            </button>
+            <button
+              type="button"
+              onClick={() => setUnlocked(false)}
+              className="px-2 py-1 rounded bg-black border border-white/[0.12] text-[10px] text-[#94A3B8] hover:text-white"
+            >
+              Lock
             </button>
           </div>
         </div>
@@ -218,7 +170,7 @@ export const AdminPanel: React.FC<{ onToast?: (msg: string) => void }> = ({ onTo
           </div>
 
           <div>
-            <label className="block text-[10px] text-[#94A3B8] mb-1">Bearer Token (auto-filled from Supabase session, or paste GitHub PAT)</label>
+            <label className="block text-[10px] text-[#94A3B8] mb-1">Bearer Token (optional, e.g. GitHub PAT)</label>
             <input
               type="password"
               value={bearerToken}
@@ -250,11 +202,6 @@ export const AdminPanel: React.FC<{ onToast?: (msg: string) => void }> = ({ onTo
           </div>
         )}
       </div>
-      ) : (
-        <div className="p-5 rounded-2xl bg-[#050507]/90 border border-white/[0.08] text-xs text-[#94A3B8]">
-          Sign in with your Supabase account above to unlock the Admin API Console.
-        </div>
-      )}
     </div>
   );
 };
