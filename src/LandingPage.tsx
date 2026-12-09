@@ -177,32 +177,60 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
         })}
       </section>
 
-      {/* Shiny Purple & Obsidian Creator Cards: Aisha & Gaurav */}
+      {/* Shiny Purple & Obsidian ATM Cards: Aisha & Gaurav */}
       <section className="max-w-4xl mx-auto pb-16 pt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
-        {['Aisha', 'Gaurav'].map((name) => (
+        {[
+          { name: 'AISHA', last4: '4821', valid: '12/30' },
+          { name: 'GAURAV', last4: '9047', valid: '12/30' },
+        ].map((card) => (
           <div
-            key={name}
-            className="relative overflow-hidden rounded-3xl p-7 border border-purple-400/30 backdrop-blur-xl transition-all duration-300 hover:scale-[1.02] hover:border-purple-300/60 shadow-[0_20px_60px_rgba(147,51,234,0.22)]"
+            key={card.name}
+            className="relative aspect-[1.586/1] overflow-hidden rounded-2xl p-6 flex flex-col justify-between border border-purple-400/35 backdrop-blur-xl transition-all duration-300 hover:scale-[1.02] hover:border-purple-300/65 shadow-[0_24px_60px_rgba(147,51,234,0.28)]"
             style={{
               background:
-                'linear-gradient(135deg, rgba(18, 12, 28, 0.94) 0%, rgba(7, 7, 11, 0.96) 52%, rgba(88, 28, 135, 0.38) 100%)',
+                'linear-gradient(135deg, rgba(14, 10, 22, 0.96) 0%, rgba(5, 5, 8, 0.98) 48%, rgba(107, 33, 168, 0.45) 100%)',
             }}
           >
-            {/* Glossy sheen highlight */}
+            {/* Glossy metallic sheen */}
             <div
-              className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full blur-2xl"
+              className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full blur-2xl"
               style={{
-                background: 'radial-gradient(circle, rgba(192, 132, 252, 0.28) 0%, rgba(0, 0, 0, 0) 70%)',
+                background: 'radial-gradient(circle, rgba(192, 132, 252, 0.34) 0%, rgba(0, 0, 0, 0) 70%)',
               }}
             />
+
+            {/* Top row: Brand & Contactless */}
             <div className="relative z-10 flex items-center justify-between">
-              <div className="flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-purple-500/35 to-[#09090D] border border-purple-400/40 flex items-center justify-center text-base font-bold text-purple-200 shadow-[0_0_20px_rgba(168,85,247,0.35)]">
-                  {name[0]}
+              <span className="text-xs font-bold tracking-[0.22em] text-purple-200/90 uppercase">
+                MindGraph
+              </span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-5 h-5 text-purple-300/80">
+                <path d="M8.5 16.5a5 5 0 0 1 0-9" strokeLinecap="round" />
+                <path d="M12 19a8.5 8.5 0 0 1 0-14" strokeLinecap="round" />
+                <path d="M15.5 21.5a12 12 0 0 1 0-19" strokeLinecap="round" />
+              </svg>
+            </div>
+
+            {/* EMV Metallic Chip */}
+            <div className="relative z-10 flex items-center gap-3">
+              <div className="w-11 h-8 rounded-md bg-gradient-to-br from-purple-200/80 via-zinc-300/70 to-purple-400/60 border border-white/30 shadow-inner" />
+            </div>
+
+            {/* Card Number & Holder */}
+            <div className="relative z-10 space-y-3">
+              <p className="font-mono text-sm sm:text-base tracking-[0.2em] text-[#FAF5FF]/90">
+                •••• •••• •••• {card.last4}
+              </p>
+              <div className="flex items-end justify-between">
+                <div>
+                  <p className="text-[9px] uppercase tracking-widest text-purple-300/60">Card Holder</p>
+                  <p className="text-sm font-bold tracking-[0.16em] text-[#FAF5FF]">{card.name}</p>
                 </div>
-                <h3 className="text-xl font-bold tracking-tight text-[#FAF5FF]">{name}</h3>
+                <div className="text-right">
+                  <p className="text-[9px] uppercase tracking-widest text-purple-300/60">Valid Thru</p>
+                  <p className="text-xs font-mono text-purple-100">{card.valid}</p>
+                </div>
               </div>
-              <span className="w-2.5 h-2.5 rounded-full bg-purple-400 shadow-[0_0_12px_rgba(192,132,252,0.9)]" />
             </div>
           </div>
         ))}
