@@ -299,6 +299,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
           </button>
           <button
             onClick={() => onEnterApp('graph')}
+            className="px-3.5 py-1.5 rounded-lg bg-[#09090C]/90 hover:bg-[#141419] border border-white/[0.14] text-xs font-medium text-[#F4F4F5] transition-colors"
+          >
+            Login
+          </button>
+          <button
+            onClick={() => onEnterApp('graph')}
             className="px-4 py-1.5 rounded-lg bg-[#F4F4F5] hover:bg-white text-[#050507] text-xs font-semibold transition-colors"
           >
             Launch App
