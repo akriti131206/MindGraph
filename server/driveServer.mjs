@@ -66,15 +66,35 @@ function getRedirectUri(req) {
   return `${proto}://${host}/api/drive/callback`;
 }
 
+async function getUserDriveConfig(userId, req) {
+  if (supabaseAdmin && userId) {
+    const { data } = await supabaseAdmin
+      .from('google_drive_config')
+      .select('client_id, client_secret, redirect_uri')
+      .eq('user_id', userId)
+      .single();
+    if (data?.client_id && data?.client_secret) {
+      return {
+        clientId: data.client_id,
+        clientSecret: data.client_secret,
+        redirectUri: data.redirect_uri || (req ? getRedirectUri(req) : ''),
+      };
+    }
+  }
+  if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
+    return {
+      clientId: GOOGLE_CLIENT_ID,
+      clientSecret: GOOGLE_CLIENT_SECRET,
+      redirectUri: req ? getRedirectUri(req) : '',
+    };
+  }
+  return null;
+}
+
 function ensureConfigured(res) {
-  const missing = [];
-  if (!GOOGLE_CLIENT_ID) missing.push('GOOGLE_CLIENT_ID');
-  if (!GOOGLE_CLIENT_SECRET) missing.push('GOOGLE_CLIENT_SECRET');
-  if (!SUPABASE_SERVICE_KEY) missing.push('SUPABASE_SERVICE_ROLE_KEY');
-  if (missing.length > 0) {
+  if (!SUPABASE_SERVICE_KEY) {
     res.status(503).json({
-      error: `Google Drive server not configured. Missing in .env: ${missing.join(', ')}`,
-      missing,
+      error: 'Missing SUPABASE_SERVICE_ROLE_KEY on server.',
     });
     return false;
   }
@@ -100,7 +120,7 @@ async function requireUser(req, res) {
   return data.user;
 }
 
-async function getValidGoogleToken(userId) {
+async function getValidGoogleToken(userId, cfg) {
   const { data: row, error } = await supabaseAdmin
     .from('google_drive_tokens')
     .select('*')
@@ -114,13 +134,15 @@ async function getValidGoogleToken(userId) {
     return row;
   }
 
+  if (!cfg) return { ...row, expired: true };
+
   // Refresh expired access_token using refresh_token
   const res = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id: GOOGLE_CLIENT_ID,
-      client_secret: GOOGLE_CLIENT_SECRET,
+      client_id: cfg.clientId,
+      client_secret: cfg.clientSecret,
       refresh_token: row.refresh_token,
       grant_type: 'refresh_token',
     }),
@@ -177,16 +199,44 @@ async function findOrCreateFolder(accessToken, name, parentId = null) {
   return created.id;
 }
 
+// 0. Save manual Google OAuth credentials in Supabase (per user)
+app.post('/api/drive/config', async (req, res) => {
+  if (!ensureConfigured(res)) return;
+  const user = await requireUser(req, res);
+  if (!user) return;
+
+  const { clientId, clientSecret, redirectUri } = req.body || {};
+  if (!clientId?.trim() || !clientSecret?.trim()) {
+    return res.status(400).json({ error: 'Client ID and Client Secret are required.' });
+  }
+
+  const { error } = await supabaseAdmin.from('google_drive_config').upsert({
+    user_id: user.id,
+    client_id: clientId.trim(),
+    client_secret: clientSecret.trim(),
+    redirect_uri: (redirectUri || '').trim(),
+    updated_at: new Date().toISOString(),
+  });
+
+  if (error) return res.status(500).json({ error: error.message });
+  res.json({ saved: true });
+});
+
 // 1. Generate Google OAuth 2.0 URL
 app.get('/api/drive/auth-url', async (req, res) => {
   if (!ensureConfigured(res)) return;
   const user = await requireUser(req, res);
   if (!user) return;
 
+  const cfg = await getUserDriveConfig(user.id, req);
+  if (!cfg) {
+    return res.status(400).json({ error: 'Please save your Google Client ID and Client Secret first.' });
+  }
+
   const state = Buffer.from(JSON.stringify({ uid: user.id, ts: Date.now() })).toString('base64url');
   const params = new URLSearchParams({
-    client_id: GOOGLE_CLIENT_ID,
-    redirect_uri: getRedirectUri(req),
+    client_id: cfg.clientId,
+    redirect_uri: cfg.redirectUri,
     response_type: 'code',
     scope: 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email',
     access_type: 'offline',
@@ -208,15 +258,17 @@ app.get('/api/drive/callback', async (req, res) => {
   try {
     const parsed = JSON.parse(Buffer.from(String(state), 'base64url').toString('utf8'));
     const userId = parsed.uid;
+    const cfg = await getUserDriveConfig(userId, req);
+    if (!cfg) return res.redirect('/?drive=missing_config');
 
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         code: String(code),
-        client_id: GOOGLE_CLIENT_ID,
-        client_secret: GOOGLE_CLIENT_SECRET,
-        redirect_uri: getRedirectUri(req),
+        client_id: cfg.clientId,
+        client_secret: cfg.clientSecret,
+        redirect_uri: cfg.redirectUri,
         grant_type: 'authorization_code',
       }),
     });
@@ -260,12 +312,13 @@ app.get('/api/drive/status', async (req, res) => {
   const user = await requireUser(req, res);
   if (!user) return;
 
-  const row = await getValidGoogleToken(user.id);
+  const cfg = await getUserDriveConfig(user.id, req);
+  const row = await getValidGoogleToken(user.id, cfg);
   if (!row) {
-    return res.json({ connected: false });
+    return res.json({ connected: false, configured: Boolean(cfg) });
   }
   if (row.expired) {
-    return res.json({ connected: false, needsReconnect: true, email: row.google_email });
+    return res.json({ connected: false, configured: Boolean(cfg), needsReconnect: true, email: row.google_email });
   }
 
   const aboutRes = await fetch(
@@ -278,6 +331,7 @@ app.get('/api/drive/status', async (req, res) => {
   const about = await aboutRes.json();
   res.json({
     connected: true,
+    configured: Boolean(cfg),
     email: about?.user?.emailAddress || row.google_email,
     displayName: about?.user?.displayName || '',
     storageQuota: about?.storageQuota || null,
@@ -290,7 +344,8 @@ app.post('/api/drive/disconnect', async (req, res) => {
   const user = await requireUser(req, res);
   if (!user) return;
 
-  const row = await getValidGoogleToken(user.id);
+  const cfg = await getUserDriveConfig(user.id, req);
+  const row = await getValidGoogleToken(user.id, cfg);
   if (row?.access_token) {
     await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(row.access_token)}`, {
       method: 'POST',
@@ -306,7 +361,8 @@ app.post('/api/drive/upload', upload.single('file'), async (req, res) => {
   const user = await requireUser(req, res);
   if (!user) return;
 
-  const tokenRow = await getValidGoogleToken(user.id);
+  const cfg = await getUserDriveConfig(user.id, req);
+  const tokenRow = await getValidGoogleToken(user.id, cfg);
   if (!tokenRow || tokenRow.expired) {
     return res.status(401).json({ error: 'Google Drive not connected or token expired. Please reconnect.' });
   }
@@ -404,7 +460,8 @@ app.get('/api/drive/files', async (req, res) => {
   const user = await requireUser(req, res);
   if (!user) return;
 
-  const tokenRow = await getValidGoogleToken(user.id);
+  const cfg = await getUserDriveConfig(user.id, req);
+  const tokenRow = await getValidGoogleToken(user.id, cfg);
   if (!tokenRow || tokenRow.expired) {
     return res.status(401).json({ error: 'Google Drive not connected or token expired.' });
   }
@@ -427,7 +484,8 @@ app.post('/api/drive/import', async (req, res) => {
   const user = await requireUser(req, res);
   if (!user) return;
 
-  const tokenRow = await getValidGoogleToken(user.id);
+  const cfg = await getUserDriveConfig(user.id, req);
+  const tokenRow = await getValidGoogleToken(user.id, cfg);
   if (!tokenRow || tokenRow.expired) {
     return res.status(401).json({ error: 'Google Drive not connected or token expired.' });
   }
@@ -489,7 +547,8 @@ app.post('/api/drive/sync', async (req, res) => {
   const user = await requireUser(req, res);
   if (!user) return;
 
-  const tokenRow = await getValidGoogleToken(user.id);
+  const cfg = await getUserDriveConfig(user.id, req);
+  const tokenRow = await getValidGoogleToken(user.id, cfg);
   if (!tokenRow || tokenRow.expired) {
     return res.status(401).json({ error: 'Google Drive not connected or token expired.' });
   }
@@ -552,7 +611,8 @@ app.delete('/api/drive/files/:driveFileId', async (req, res) => {
   const deleteFromDrive = req.query.deleteFromDrive === 'true';
 
   if (deleteFromDrive) {
-    const tokenRow = await getValidGoogleToken(user.id);
+    const cfg = await getUserDriveConfig(user.id, req);
+  const tokenRow = await getValidGoogleToken(user.id, cfg);
     if (tokenRow && !tokenRow.expired) {
       await fetch(`https://www.googleapis.com/drive/v3/files/${driveFileId}`, {
         method: 'DELETE',

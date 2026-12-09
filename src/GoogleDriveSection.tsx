@@ -15,12 +15,19 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
 }) => {
   const [status, setStatus] = useState<{
     connected: boolean;
+    configured?: boolean;
     needsReconnect?: boolean;
     email?: string;
     storageQuota?: { usage?: string; limit?: string };
     configError?: string;
   }>({ connected: false });
   const [loading, setLoading] = useState(false);
+
+  const [showConfigForm, setShowConfigForm] = useState(false);
+  const [clientId, setClientId] = useState('');
+  const [clientSecret, setClientSecret] = useState('');
+  const [redirectUri, setRedirectUri] = useState(`${window.location.origin}/api/drive/callback`);
+  const [savingConfig, setSavingConfig] = useState(false);
 
   const [selectedSubject, setSelectedSubject] = useState(subjects[0]?.name || 'General');
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -69,6 +76,38 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
     fetchStatus();
     loadSavedDriveFiles();
   }, []);
+
+  const handleSaveConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clientId.trim() || !clientSecret.trim()) return;
+    setSavingConfig(true);
+    try {
+      const token = await getToken();
+      const res = await fetch('/api/drive/config', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          clientId: clientId.trim(),
+          clientSecret: clientSecret.trim(),
+          redirectUri: redirectUri.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        onToast?.(data.error || 'Failed to save Google Drive config');
+        return;
+      }
+      onToast?.('Google Drive API credentials saved in Supabase!');
+      setClientSecret('');
+      setShowConfigForm(false);
+      fetchStatus();
+    } finally {
+      setSavingConfig(false);
+    }
+  };
 
   const handleConnect = async () => {
     setLoading(true);
@@ -209,7 +248,14 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
               : 'Connect Google Drive with OAuth 2.0 (drive.file scope)'}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowConfigForm((v) => !v)}
+            className="px-3 py-1.5 rounded-lg bg-black border border-white/[0.12] text-xs text-[#A1A1AA] hover:text-white"
+          >
+            {showConfigForm ? 'Close API Config' : status.configured ? 'Edit API Config' : 'Configure API'}
+          </button>
           {status.connected ? (
             <>
               <button
@@ -242,6 +288,44 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
         <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-200">
           {status.configError}
         </div>
+      )}
+
+      {showConfigForm && (
+        <form onSubmit={handleSaveConfig} className="p-4 rounded-xl bg-black/80 border border-white/[0.1] space-y-3">
+          <p className="text-xs font-semibold text-[#F4F4F5]">Manual Google Drive OAuth 2.0 Credentials (Saved in Supabase)</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <input
+              type="text"
+              required
+              value={clientId}
+              onChange={(e) => setClientId(e.target.value)}
+              placeholder="Google Client ID (*.apps.googleusercontent.com)"
+              className="px-3 py-2 rounded-lg bg-[#06060A] border border-white/[0.12] text-xs text-[#F4F4F5]"
+            />
+            <input
+              type="password"
+              required
+              value={clientSecret}
+              onChange={(e) => setClientSecret(e.target.value)}
+              placeholder="Google Client Secret"
+              className="px-3 py-2 rounded-lg bg-[#06060A] border border-white/[0.12] text-xs text-[#F4F4F5]"
+            />
+          </div>
+          <input
+            type="text"
+            value={redirectUri}
+            onChange={(e) => setRedirectUri(e.target.value)}
+            placeholder="Redirect URI"
+            className="w-full px-3 py-2 rounded-lg bg-[#06060A] border border-white/[0.12] text-[11px] font-mono text-[#A1A1AA]"
+          />
+          <button
+            type="submit"
+            disabled={savingConfig}
+            className="px-4 py-1.5 rounded-lg bg-[#F4F4F5] hover:bg-white text-[#050507] text-xs font-semibold"
+          >
+            {savingConfig ? 'Saving...' : 'Save Credentials to Supabase'}
+          </button>
+        </form>
       )}
 
       {status.connected && status.storageQuota && (

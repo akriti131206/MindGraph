@@ -17,6 +17,33 @@ alter table public.google_drive_tokens enable row level security;
 -- Intentionally NO select/insert/update policies for anon/authenticated roles.
 -- Only the server using SUPABASE_SERVICE_ROLE_KEY can read/write tokens.
 
+-- 3. Per-user Manual Google Drive OAuth Config (RLS per user)
+create table if not exists public.google_drive_config (
+  user_id uuid references auth.users(id) on delete cascade primary key,
+  client_id text not null,
+  client_secret text not null,
+  redirect_uri text default '',
+  updated_at timestamptz default now()
+);
+
+alter table public.google_drive_config enable row level security;
+
+create policy "Users can view their own drive config"
+  on public.google_drive_config for select
+  using (auth.uid() = user_id);
+
+create policy "Users can upsert their own drive config"
+  on public.google_drive_config for insert
+  with check (auth.uid() = user_id);
+
+create policy "Users can update their own drive config"
+  on public.google_drive_config for update
+  using (auth.uid() = user_id);
+
+create policy "Users can delete their own drive config"
+  on public.google_drive_config for delete
+  using (auth.uid() = user_id);
+
 -- 2. MindGraph Google Drive File Metadata (RLS per user)
 create table if not exists public.drive_files (
   id uuid default gen_random_uuid() primary key,
