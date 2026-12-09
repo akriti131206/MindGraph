@@ -7,6 +7,7 @@ import React, {
   useContext,
   useCallback,
 } from 'react';
+import { DeveloperHub } from './src/DeveloperHub';
 
 // ============================================================================
 // 1. INLINE SVG ICONS (REACT 18 COMPATIBLE — ZERO EXTERNAL ICON DEPENDENCIES)
@@ -77,7 +78,7 @@ const Wand2 = makeIcon(<><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2
 // 2. CONSTANTS, BLACK GALAXY THEME PRESETS & SAMPLE DATA
 // ============================================================================
 
-const STORAGE_KEY = 'mindgraph_black_galaxy_v1';
+const STORAGE_KEY = 'mindgraph_black_galaxy_v2';
 
 const CATEGORIES = [
   { name: 'Artificial Intelligence', color: '#A78BFA', glow: 'rgba(167,139,250,0.35)', bg: 'rgba(167,139,250,0.1)', border: 'rgba(167,139,250,0.28)' },
@@ -96,404 +97,21 @@ const ACCENT_PRESETS = {
   nebula: { name: 'Dark Nebula Violet & Cyan', primary: '#A78BFA', secondary: '#38BDF8', glow: 'rgba(167,139,250,0.28)' },
 };
 
-const SAMPLE_PAPERS = [
-  {
-    name: 'Attention_Is_All_You_Need.pdf',
-    title: 'Attention Is All You Need',
-    size: '2.4 MB',
-    pages: 15,
-    category: 'Artificial Intelligence',
-    extractedConcepts: ['Self-Attention', 'Positional Encoding', 'Multi-Head Routing'],
-    summary: 'Introduces the Transformer architecture relying entirely on scaled dot-product attention without recurrent layers.'
-  },
-  {
-    name: 'Quantum_Propulsion_Notes.pdf',
-    title: 'Quantum Propulsion & Orbital Telemetry',
-    size: '3.8 MB',
-    pages: 28,
-    category: 'Space Research',
-    extractedConcepts: ['Ion Thrusters', 'Autonomous Nav', 'Deep-Space Telemetry'],
-    summary: 'Explores closed-loop neural navigation and high-ISP propulsion architectures for interplanetary transit.'
-  },
-  {
-    name: 'Deep_Learning_Research.pdf',
-    title: 'Deep Learning Scaling & Representation',
-    size: '1.9 MB',
-    pages: 22,
-    category: 'Artificial Intelligence',
-    extractedConcepts: ['Scaling Laws', 'Sparse Mixtures', 'Latent Manifolds'],
-    summary: 'Empirical study of compute-optimal scaling laws across vision CNNs and autoregressive Transformer models.'
-  }
-];
+const SAMPLE_PAPERS = [];
 
-const SUGGESTED_QUESTIONS = [
-  'What have I learned about artificial intelligence?',
-  'Explain the connection between machine learning and neural networks.',
-  'Find all my notes about computer science.',
-  'What concepts should I study next?',
-  'Summarise my latest research documents.'
-];
+const SUGGESTED_QUESTIONS = [];
 
-const INITIAL_KNOWLEDGE_ITEMS = [
-  {
-    id: 'k-1',
-    title: 'Deep Learning Research Notes',
-    sourceType: 'PDF',
-    fileName: 'Deep_Learning_Research.pdf',
-    fileSize: '1.9 MB',
-    pages: 22,
-    category: 'Artificial Intelligence',
-    tags: ['transformers', 'cnn', 'scaling-laws', 'representation'],
-    createdAt: '2026-12-08T10:15:00Z',
-    author: 'Akriti Sharma',
-    summary: 'Comparative study of convolutional inductive biases versus global self-attention and compute-optimal scaling laws.',
-    content: `Representation learning has converged on scalable architectures trained with self-supervised objectives.\n\nPhase 1: Architectural Comparison\n• CNNs exhibit strong translation equivariance and spatial locality, ideal for edge optical telemetry.\n• Transformers provide a global receptive field via multi-head self-attention, excelling at multimodal reasoning.\n\nPhase 2: Compute-Optimal Scaling\n• Parameter count and training tokens should scale proportionally under fixed FLOP budgets.\n• Layer Normalization and GELU activations stabilize deep residual streams.`,
-    concepts: ['Deep Learning', 'Transformers', 'Neural Networks']
-  },
-  {
-    id: 'k-2',
-    title: 'Introduction to Neural Networks',
-    sourceType: 'Note',
-    fileName: '',
-    fileSize: '18 KB',
-    pages: 3,
-    category: 'Artificial Intelligence',
-    tags: ['neural-networks', 'backpropagation', 'mlp'],
-    createdAt: '2026-12-07T09:15:00Z',
-    author: 'Akriti Sharma',
-    summary: 'Core architecture of multi-layer perceptrons, non-linear activations (ReLU, GELU), and backpropagation through computational graphs.',
-    content: `Multi-layer perceptrons approximate arbitrary continuous functions by stacking affine transformations followed by element-wise non-linearities.\n\nKey Takeaways:\n1. Activation Functions: ReLU mitigates vanishing gradients while GELU provides smooth probabilistic gating.\n2. Backpropagation: Recursive chain rule application across directed acyclic computational graphs.\n3. Regularization: Weight decay, Dropout, and Residual Connections preserve gradient flow.`,
-    concepts: ['Artificial Intelligence', 'Machine Learning', 'Neural Networks']
-  },
-  {
-    id: 'k-3',
-    title: 'Knowledge Graph Architecture',
-    sourceType: 'PDF',
-    fileName: 'Knowledge_Graph_Architecture_2026.pdf',
-    fileSize: '2.5 MB',
-    pages: 19,
-    category: 'Computer Science',
-    tags: ['knowledge-graphs', 'graphrag', 'pgvector', 'ontologies'],
-    createdAt: '2026-12-06T19:10:00Z',
-    author: 'Akriti Sharma',
-    summary: 'Designing property graphs for personal knowledge intelligence: entity extraction, typed relationships, and hybrid GraphRAG retrieval.',
-    content: `Unlike flat folder hierarchies, a Knowledge Graph models personal knowledge as typed nodes connected by directed semantic edges.\n\nArchitectural Patterns:\n1. Entity & Relation Extraction: LLM pipelines parse raw notes into (Subject, Predicate, Object) triples.\n2. Hybrid Retrieval (GraphRAG): Combine vector similarity search with 2-hop graph traversal to surface cross-domain insights.\n3. Temporal Weighting: Track concept revisit frequency to resurface forgotten notes.`,
-    concepts: ['Knowledge Graph Architecture', 'Distributed Systems']
-  },
-  {
-    id: 'k-4',
-    title: 'The Future of Space Exploration',
-    sourceType: 'URL',
-    url: 'https://aerospace-review.org/future-space-exploration-2026',
-    fileName: '',
-    fileSize: 'Web Article',
-    pages: 6,
-    category: 'Space Research',
-    tags: ['propulsion', 'autonomy', 'orbital-telemetry'],
-    createdAt: '2026-12-05T08:20:00Z',
-    author: 'Aerospace Review',
-    summary: 'Analysis of reusable methane-LOX propulsion, nuclear thermal concepts, and onboard autonomous deep-space navigation.',
-    content: `As launch costs per kilogram fall, mission architectures are shifting from bespoke probes to modular orbital constellations.\n\nCritical Enablers:\n• Reusable methalox engines and in-orbit propellant depots.\n• Autonomous optical navigation using onboard deep learning models to process orbital telemetry without Earth round-trip latency.\n• Radiation-hardened edge compute modules for lunar and Martian surface robotics.`,
-    concepts: ['Space Exploration', 'Deep Learning']
-  },
-  {
-    id: 'k-5',
-    title: 'Distributed Systems & Consensus',
-    sourceType: 'Note',
-    fileName: '',
-    fileSize: '24 KB',
-    pages: 4,
-    category: 'Software Engineering',
-    tags: ['raft', 'consensus', 'fault-tolerance'],
-    createdAt: '2026-12-04T14:50:00Z',
-    author: 'Akriti Sharma',
-    summary: 'Notes on Raft consensus, leader election, idempotency keys, and designing resilient cloud services under network partitions.',
-    content: `In distributed architectures, partial failures and asynchronous network delays are the norm rather than exceptions.\n\nCore Principles:\n• Consensus Algorithms (Raft / Paxos): Ensure replicated state machines agree on a single ordered log.\n• Eventual vs Strong Consistency: Choose linearizability for auth/billing and CRDTs for collaborative workspaces.\n• Observability: Distributed tracing and structured telemetry are mandatory for debugging tail latency.`,
-    concepts: ['Distributed Systems', 'Knowledge Graph Architecture']
-  },
-  {
-    id: 'k-6',
-    title: 'Machine Learning Fundamentals',
-    sourceType: 'PDF',
-    fileName: 'ML_Fundamentals_MIT.pdf',
-    fileSize: '3.1 MB',
-    pages: 34,
-    category: 'Artificial Intelligence',
-    tags: ['supervised', 'unsupervised', 'bias-variance'],
-    createdAt: '2026-12-03T11:30:00Z',
-    author: 'MIT OpenCourse',
-    summary: 'Statistical learning theory, empirical risk minimization, supervised vs unsupervised paradigms, and generalization bounds.',
-    content: `Statistical learning theory frames generalization as balancing model capacity against sample complexity.\n\nCore Paradigms:\n• Supervised Learning: Mapping labeled inputs X to targets Y via regression or classification.\n• Unsupervised Learning: Discovering latent structure through clustering and dimensionality reduction (PCA, UMAP).\n• Evaluation: Cross-validation and calibration curves prevent overfitting.`,
-    concepts: ['Artificial Intelligence', 'Machine Learning', 'Neural Networks']
-  },
-  {
-    id: 'k-7',
-    title: 'Linear Algebra for Vector Embeddings',
-    sourceType: 'Note',
-    fileName: '',
-    fileSize: '14 KB',
-    pages: 2,
-    category: 'Mathematics',
-    tags: ['linear-algebra', 'cosine-similarity', 'embeddings'],
-    createdAt: '2026-11-29T13:15:00Z',
-    author: 'Akriti Sharma',
-    summary: 'Geometric intuition behind high-dimensional vector spaces, dot products, cosine similarity, and SVD compression.',
-    content: `Semantic search and neural representations live in high-dimensional spherical spaces.\n\nEssential Operations:\n• Cosine Similarity measures angular alignment between normalized embeddings.\n• Matrix Multiplication powers batched linear projections in neural layers.\n• Singular Value Decomposition (SVD) enables low-rank adaptation (LoRA).`,
-    concepts: ['Neural Networks', 'Transformers']
-  },
-  {
-    id: 'k-8',
-    title: 'MindGraph Startup Thesis',
-    sourceType: 'Note',
-    fileName: '',
-    fileSize: '11 KB',
-    pages: 2,
-    category: 'Personal Ideas',
-    tags: ['saas', 'pkm', 'galaxy-mesh', 'product'],
-    createdAt: '2026-12-08T20:40:00Z',
-    author: 'Akriti Sharma',
-    summary: 'Product vision for transforming scattered personal documents into an interactive cosmic knowledge simulation.',
-    content: `Most note-taking tools become passive digital graveyards.\n\nMindGraph Thesis:\n1. Zero-friction capture across notes, PDFs, and web portals.\n2. Interactive Galaxy Mesh where users wire virtual scanners and AI effects directly into their concept constellation.\n3. Proactive Discovery that surfaces hidden cross-domain bridges.`,
-    concepts: ['Knowledge Graph Architecture', 'Artificial Intelligence']
-  }
-];
+const INITIAL_KNOWLEDGE_ITEMS = [];
 
-const INITIAL_MESH_NODES = [
-  {
-    id: 'm-pdf-1',
-    type: 'PDF_INPUT',
-    label: 'Virtual PDF Scanner',
-    x: 40,
-    y: 120,
-    data: {
-      fileName: 'Deep_Learning_Research.pdf',
-      title: 'Deep Learning Research',
-      fileSize: '1.9 MB',
-      pages: 22,
-      category: 'Artificial Intelligence',
-      scanning: false,
-      extractedConcepts: ['Scaling Laws', 'Self-Attention']
-    }
-  },
-  {
-    id: 'm-url-1',
-    type: 'URL_INPUT',
-    label: 'Web Portal Harvester',
-    x: 40,
-    y: 375,
-    data: {
-      url: 'https://aerospace-review.org/space-2026',
-      title: 'Future of Space Exploration',
-      category: 'Space Research'
-    }
-  },
-  {
-    id: 'm-eff-extract',
-    type: 'EFFECT_EXTRACT',
-    label: 'Concept Extractor',
-    x: 330,
-    y: 110,
-    data: {
-      depth: 4,
-      output: 'Ready to extract entities & triples'
-    }
-  },
-  {
-    id: 'm-eff-vector',
-    type: 'EFFECT_VECTOR',
-    label: 'Vector Embedder',
-    x: 330,
-    y: 350,
-    data: {
-      dimensions: 1536,
-      output: 'Cosine resonance matrix standby'
-    }
-  },
-  {
-    id: 'm-eff-link',
-    type: 'EFFECT_LINK',
-    label: 'Constellation Linker',
-    x: 610,
-    y: 170,
-    data: {
-      threshold: 0.78,
-      output: 'Awaiting upstream concept pulse'
-    }
-  },
-  {
-    id: 'm-eff-sum',
-    type: 'EFFECT_SUMMARIZE',
-    label: 'Neural Summarizer',
-    x: 610,
-    y: 380,
-    data: {
-      mode: 'Technical',
-      output: 'Wire a source to synthesize brief'
-    }
-  },
-  {
-    id: 'star-ai',
-    type: 'CONCEPT',
-    label: 'Artificial Intelligence',
-    x: 910,
-    y: 75,
-    data: { category: 'Artificial Intelligence', description: 'Foundational intelligence systems capable of reasoning, learning, and perception.' }
-  },
-  {
-    id: 'star-ml',
-    type: 'CONCEPT',
-    label: 'Machine Learning',
-    x: 910,
-    y: 195,
-    data: { category: 'Artificial Intelligence', description: 'Statistical algorithms learning decision boundaries from data.' }
-  },
-  {
-    id: 'star-nn',
-    type: 'CONCEPT',
-    label: 'Neural Networks',
-    x: 910,
-    y: 315,
-    data: { category: 'Artificial Intelligence', description: 'Layered parameterized function approximators trained via backpropagation.' }
-  },
-  {
-    id: 'star-trans',
-    type: 'CONCEPT',
-    label: 'Transformers',
-    x: 1135,
-    y: 145,
-    data: { category: 'Artificial Intelligence', description: 'Self-attention sequence architectures powering frontier LLMs.' }
-  },
-  {
-    id: 'star-kg',
-    type: 'CONCEPT',
-    label: 'Knowledge Graph Architecture',
-    x: 1135,
-    y: 280,
-    data: { category: 'Computer Science', description: 'Typed semantic networks enabling multi-hop GraphRAG reasoning.' }
-  },
-  {
-    id: 'star-space',
-    type: 'CONCEPT',
-    label: 'Space Exploration',
-    x: 910,
-    y: 435,
-    data: { category: 'Space Research', description: 'Autonomous deep-space navigation and reusable orbital propulsion.' }
-  }
-];
+const INITIAL_MESH_NODES = [];
 
-const INITIAL_MESH_WIRES = [
-  { id: 'w-1', source: 'm-pdf-1', target: 'm-eff-extract', color: '#E2E8F0' },
-  { id: 'w-2', source: 'm-url-1', target: 'm-eff-vector', color: '#38BDF8' },
-  { id: 'w-3', source: 'm-eff-extract', target: 'm-eff-link', color: '#A78BFA' },
-  { id: 'w-4', source: 'm-eff-vector', target: 'm-eff-link', color: '#38BDF8' },
-  { id: 'w-5', source: 'm-eff-vector', target: 'm-eff-sum', color: '#E2E8F0' },
-  { id: 'w-6', source: 'm-eff-link', target: 'star-nn', color: '#A78BFA' },
-  { id: 'w-7', source: 'm-eff-link', target: 'star-trans', color: '#F472B6' },
-  { id: 'w-8', source: 'star-ai', target: 'star-ml', color: '#E2E8F0' },
-  { id: 'w-9', source: 'star-ml', target: 'star-nn', color: '#A78BFA' },
-  { id: 'w-10', source: 'star-nn', target: 'star-trans', color: '#F472B6' },
-  { id: 'w-11', source: 'star-trans', target: 'star-kg', color: '#38BDF8' },
-  { id: 'w-12', source: 'm-eff-sum', target: 'star-space', color: '#F472B6' }
-];
+const INITIAL_MESH_WIRES = [];
 
-const INITIAL_DISCOVERIES = [
-  {
-    id: 'd-1',
-    type: 'Suggested Connections',
-    title: 'Bridge Space Exploration with Neural Networks',
-    explanation: 'Your Space Exploration article references onboard optical vision models, creating a high-resonance bridge to Neural Networks.',
-    concepts: ['Space Exploration', 'Neural Networks'],
-    sourceNodeId: 'star-space',
-    targetNodeId: 'star-nn',
-    sources: ['k-4', 'k-2'],
-    status: 'pending'
-  },
-  {
-    id: 'd-2',
-    type: 'Suggested Connections',
-    title: 'Link Artificial Intelligence to Knowledge Graph Architecture',
-    explanation: 'Entity extraction pipelines in Knowledge Graph Architecture directly depend on your Artificial Intelligence notes.',
-    concepts: ['Artificial Intelligence', 'Knowledge Graph Architecture'],
-    sourceNodeId: 'star-ai',
-    targetNodeId: 'star-kg',
-    sources: ['k-3', 'k-1'],
-    status: 'pending'
-  },
-  {
-    id: 'd-3',
-    type: 'Knowledge Gaps',
-    title: 'Missing Star: Reinforcement Learning & RLHF',
-    explanation: 'Your AI cluster covers Neural Networks and Transformers thoroughly, but lacks policy optimization concepts.',
-    concepts: ['Artificial Intelligence', 'Machine Learning'],
-    sources: ['k-1', 'k-6'],
-    status: 'pending'
-  },
-  {
-    id: 'd-4',
-    type: 'Similar Concepts',
-    title: 'Overlapping Vector Foundations',
-    explanation: 'Linear Algebra for Vector Embeddings and Knowledge Graph Architecture both emphasize cosine similarity indexing.',
-    concepts: ['Transformers', 'Knowledge Graph Architecture'],
-    sources: ['k-7', 'k-3'],
-    status: 'pending'
-  },
-  {
-    id: 'd-5',
-    type: 'Forgotten Notes',
-    title: 'Revisit: Linear Algebra for Vector Embeddings',
-    explanation: 'Not opened in 10 days despite 3 new AI documents depending on its geometric principles.',
-    concepts: ['Neural Networks', 'Transformers'],
-    sources: ['k-7'],
-    status: 'pending'
-  }
-];
+const INITIAL_DISCOVERIES = [];
 
-const INITIAL_COLLECTIONS = [
-  {
-    id: 'col-1',
-    name: 'AI & Neural Constellation',
-    description: 'Core papers and notes on neural networks, scaling laws, and Transformer attention.',
-    color: '#A78BFA',
-    itemIds: ['k-1', 'k-2', 'k-6', 'k-7']
-  },
-  {
-    id: 'col-2',
-    name: 'Graph & Distributed Systems',
-    description: 'Knowledge graph storage, GraphRAG retrieval, and Raft consensus.',
-    color: '#38BDF8',
-    itemIds: ['k-3', 'k-5']
-  },
-  {
-    id: 'col-3',
-    name: 'Deep Space & Frontier Tech',
-    description: 'Orbital telemetry, propulsion research, and startup product strategy.',
-    color: '#F472B6',
-    itemIds: ['k-4', 'k-8']
-  }
-];
+const INITIAL_COLLECTIONS = [];
 
-const INITIAL_CONVERSATIONS = [
-  {
-    id: 'conv-1',
-    title: 'Neural Networks & Transformers',
-    updatedAt: '2026-12-08T15:10:00Z',
-    messages: [
-      {
-        id: 'm-1',
-        role: 'user',
-        content: 'Explain the connection between machine learning and neural networks.',
-        timestamp: '2026-12-08T15:09:00Z'
-      },
-      {
-        id: 'm-2',
-        role: 'assistant',
-        content: `Based on your MindGraph constellation, **Machine Learning** is the broader statistical learning paradigm, while **Neural Networks** are a layered function-approximation family within it.\n\n**Key Bridges in Your Workspace:**\n• *Machine Learning Fundamentals* frames generalization via empirical risk minimization.\n• *Introduction to Neural Networks* details MLPs, ReLU/GELU activations, and backpropagation.\n• On your **Galaxy Mesh**, \`Neural Networks\` wires directly into \`Transformers\` and \`Knowledge Graph Architecture\`.`,
-        sources: ['k-2', 'k-6', 'k-1'],
-        timestamp: '2026-12-08T15:10:00Z'
-      }
-    ]
-  }
-];
+const INITIAL_CONVERSATIONS = [];
 
 const INITIAL_SETTINGS = {
   profile: {
@@ -525,13 +143,14 @@ const getDefaultState = () => ({
   discoveries: INITIAL_DISCOVERIES,
   collections: INITIAL_COLLECTIONS,
   conversations: INITIAL_CONVERSATIONS,
-  searchHistory: ['neural networks', 'knowledge graph', 'space exploration'],
+  searchHistory: [],
   settings: INITIAL_SETTINGS
 });
 
 const mindGraphService = {
   load() {
     try {
+      localStorage.removeItem('mindgraph_black_galaxy_v1');
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return getDefaultState();
       const parsed = JSON.parse(raw);
@@ -777,19 +396,40 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
       ctx.fillStyle = veil;
       ctx.fillRect(0, 0, width, height);
 
-      // Multi-depth parallax starfield with slow cosmic drift
+      // 3D perspective starfield flying through deep space with mouse tilt
+      const cx = width * 0.5 - mx * 1.4;
+      const cy = height * 0.5 - my * 1.4;
+      const rotAngle = t * 0.04;
+      const cosR = Math.cos(rotAngle);
+      const sinR = Math.sin(rotAngle);
+
       for (let i = 0; i < stars.length; i++) {
         const s = stars[i];
-        s.x = (s.x + s.vx + 1) % 1;
-        s.y = (s.y + s.vy + 1) % 1;
-        const sx = (s.x * width - mx * s.z + width) % width;
-        const sy = (s.y * height - my * s.z + height) % height;
-        const twinkle = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+        s.z -= 0.0018;
+        if (s.z <= 0.02) {
+          s.z = 1;
+        }
 
-        ctx.globalAlpha = twinkle * (0.45 + s.z * 0.55);
+        // Centered 3D coordinates with slow galaxy rotation
+        const rx = s.x - 0.5;
+        const ry = s.y - 0.5;
+        const x3d = rx * cosR - ry * sinR;
+        const y3d = rx * sinR + ry * cosR;
+
+        const perspective = 1 / (s.z + 0.12);
+        const sx = cx + x3d * width * 0.65 * perspective;
+        const sy = cy + y3d * height * 0.65 * perspective;
+
+        if (sx < -20 || sx > width + 20 || sy < -20 || sy > height + 20) continue;
+
+        const depthAlpha = Math.min(1, (1 - s.z) * 1.35);
+        const twinkle = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+        const radius = Math.max(0.4, s.r * perspective * 0.55);
+
+        ctx.globalAlpha = twinkle * depthAlpha;
         ctx.fillStyle = s.color;
         ctx.beginPath();
-        ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+        ctx.arc(sx, sy, radius, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -1460,6 +1100,69 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
           <button onClick={() => setTransform({ x: 25, y: 20, scale: 0.85 })} className="p-1.5 rounded-lg bg-black border border-white/[0.08] text-[#94A3B8] hover:text-white hover:border-white/[0.2]" title="Reset View">
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
+          <button
+            onClick={() => {
+              const nodes = state.meshNodes;
+              const wires = state.meshWires;
+              const inDegree = {};
+              const adj = {};
+              nodes.forEach((n) => {
+                inDegree[n.id] = 0;
+                adj[n.id] = [];
+              });
+              wires.forEach((w) => {
+                if (adj[w.from] && inDegree[w.to] !== undefined) {
+                  adj[w.from].push(w.to);
+                  inDegree[w.to] += 1;
+                }
+              });
+
+              const depth = {};
+              const queue = nodes.filter((n) => inDegree[n.id] === 0).map((n) => n.id);
+              queue.forEach((id) => { depth[id] = 0; });
+
+              let head = 0;
+              while (head < queue.length) {
+                const curr = queue[head++];
+                const nextDepth = (depth[curr] ?? 0) + 1;
+                (adj[curr] || []).forEach((nxt) => {
+                  if (depth[nxt] === undefined || nextDepth > depth[nxt]) {
+                    depth[nxt] = nextDepth;
+                    queue.push(nxt);
+                  }
+                });
+              }
+
+              const layers = {};
+              nodes.forEach((n) => {
+                const d = depth[n.id] ?? 0;
+                if (!layers[d]) layers[d] = [];
+                layers[d].push(n);
+              });
+
+              const positioned = [];
+              Object.keys(layers)
+                .map(Number)
+                .sort((a, b) => a - b)
+                .forEach((d) => {
+                  layers[d].forEach((node, rowIdx) => {
+                    positioned.push({
+                      ...node,
+                      x: 80 + d * 320,
+                      y: 70 + rowIdx * 195,
+                    });
+                  });
+                });
+
+              updateMesh(positioned, wires);
+              setTransform({ x: 25, y: 20, scale: 0.85 });
+              addToast('Simulation endpoints arranged.');
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-black border border-white/[0.08] text-[#38BDF8] hover:text-white hover:border-white/[0.2] text-[11px] font-medium"
+            title="Auto-arrange simulation endpoints"
+          >
+            Arrange
+          </button>
         </div>
       </div>
 
@@ -1478,19 +1181,7 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
             background: 'radial-gradient(circle at 50% 45%, rgba(16, 18, 28, 0.55) 0%, rgba(0, 0, 0, 0.96) 100%)'
           }}
         >
-          {/* Crisp Subtle Starlight Perspective Grid */}
-          <div
-            data-role="mesh-bg"
-            className="absolute inset-0 pointer-events-none transition-transform duration-500"
-            style={{
-              backgroundImage:
-                'linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)',
-              backgroundSize: '44px 44px',
-              transform: viewMode === '3d' ? 'perspective(900px) rotateX(24deg) scale(1.18)' : 'none',
-              transformOrigin: 'center 60%',
-              opacity: viewMode === '3d' ? 0.8 : 0.48
-            }}
-          />
+
 
           {/* Transformed World Layer */}
           <div
@@ -1638,14 +1329,6 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
                             className="flex-1 py-1 rounded-md bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-[#F8FAFC] text-[10px] font-medium inline-flex items-center justify-center gap-1"
                           >
                             <FileUp className="w-3 h-3" /> Upload PDF
-                          </button>
-                          <button
-                            onMouseDown={(e) => e.stopPropagation()}
-                            onClick={() => loadSampleIntoNode(node.id, SAMPLE_PAPERS[Math.floor(Math.random() * SAMPLE_PAPERS.length)])}
-                            className="px-2 py-1 rounded-md bg-black hover:bg-white/[0.06] border border-white/[0.08] text-[#38BDF8] text-[10px]"
-                            title="Load Sample Paper & Scan"
-                          >
-                            Sample
                           </button>
                         </div>
                       </>
@@ -1813,19 +1496,6 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
                   >
                     <FileUp className="w-3.5 h-3.5" /> Upload Local PDF
                   </button>
-                  <div className="space-y-1.5 pt-1">
-                    <p className="text-[10px] uppercase tracking-wider text-[#71717A]">Sample Research Papers</p>
-                    {SAMPLE_PAPERS.map((sp) => (
-                      <button
-                        key={sp.name}
-                        onClick={() => loadSampleIntoNode(selectedNode.id, sp)}
-                        className="w-full text-left p-2 rounded-lg bg-black/80 hover:bg-white/[0.06] border border-white/[0.08] hover:border-white/[0.2] text-[11px] text-[#F8FAFC] transition-colors"
-                      >
-                        <p className="font-medium truncate">{sp.title}</p>
-                        <p className="text-[10px] text-[#94A3B8]">{sp.size} • {sp.pages} pages</p>
-                      </button>
-                    ))}
-                  </div>
                 </div>
               )}
 
@@ -2840,6 +2510,7 @@ const NAV_ITEMS = [
   { id: 'search', label: 'Smart Search', icon: Search },
   { id: 'discover', label: 'Discover', icon: Compass },
   { id: 'collections', label: 'Collections', icon: FolderKanban },
+  { id: 'developer', label: 'Developer & Git', icon: FolderKanban },
   { id: 'settings', label: 'Settings', icon: SettingsIcon },
 ];
 
@@ -3208,6 +2879,7 @@ export default function App() {
                 }}
               />
             )}
+            {activePage === 'developer' && <DeveloperHub onToast={addToast} />}
             {activePage === 'settings' && <SettingsPage />}
           </main>
         </div>
