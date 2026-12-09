@@ -19,7 +19,7 @@ import { supabase } from './src/supabaseClient';
 // 1. INLINE SVG ICONS (REACT 18 COMPATIBLE — ZERO EXTERNAL ICON DEPENDENCIES)
 // ============================================================================
 
-const makeIcon = (paths) => ({ className = 'w-4 h-4', style, ...props }) => (
+const makeIcon = (paths: React.ReactNode) => ({ className = 'w-4 h-4', style, ...props }: { className?: string; style?: React.CSSProperties; [key: string]: any }) => (
   <svg
     viewBox="0 0 24 24"
     fill="none"
@@ -733,7 +733,8 @@ const KnowledgeDonutChart = ({ items, subjects = [], onAddKnowledge, onAddSubjec
   });
 
   const entries = Object.entries(countsMap)
-    .map(([name, count]) => {
+    .map(([name, rawCount]) => {
+      const count = Number(rawCount);
       const meta = getCategoryMeta(name, subjects);
       const pct = Math.round((count / total) * 100);
       return { name, count, pct, color: meta.color };
@@ -1311,9 +1312,11 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
                 adj[n.id] = [];
               });
               wires.forEach((w) => {
-                if (adj[w.from] && inDegree[w.to] !== undefined) {
-                  adj[w.from].push(w.to);
-                  inDegree[w.to] += 1;
+                const srcId = w.source || w.from;
+                const tgtId = w.target || w.to;
+                if (adj[srcId] && inDegree[tgtId] !== undefined) {
+                  adj[srcId].push(tgtId);
+                  inDegree[tgtId] += 1;
                 }
               });
 
@@ -1354,7 +1357,7 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
                   });
                 });
 
-              updateMesh(positioned, wires);
+              positioned.forEach((n) => updateMeshNode(n.id, { x: n.x, y: n.y }));
               setTransform({ x: 25, y: 20, scale: 0.85 });
               addToast('Simulation endpoints arranged.');
             }}
@@ -1746,11 +1749,11 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
 // 9. PAGE 1 — OVERVIEW (BLACK GALAXY DASHBOARD)
 // ============================================================================
 
-const DashboardPage = ({ onNavigate, onLaunchPdfScanner, onSelectItem }) => {
+const DashboardPage = ({ onNavigate, onLaunchPdfScanner, onSelectItem, onOpenCapture }) => {
   const { state, acceptDiscovery } = useWorkspace();
   const firstName = (state.settings.profile.name || 'Akriti').split(' ')[0];
   const pendingDiscoveries = state.discoveries.filter((d) => d.status === 'pending').slice(0, 3);
-  const recentItems = [...state.knowledgeItems].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 4);
+  const recentItems = [...state.knowledgeItems].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 4);
 
   return (
     <div className="space-y-5">
@@ -1935,8 +1938,8 @@ const MyKnowledgePage = ({ selectedItem, onSelectItem, onOpenModal, onEditItem, 
     }
     list.sort((a, b) => {
       if (sortBy === 'title') return a.title.localeCompare(b.title);
-      if (sortBy === 'oldest') return new Date(a.createdAt) - new Date(b.createdAt);
-      return new Date(b.createdAt) - new Date(a.createdAt);
+      if (sortBy === 'oldest') return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
     return list;
   }, [state.knowledgeItems, sourceTab, query, sortBy]);
@@ -2636,6 +2639,29 @@ const SettingsPage = () => {
         }}
       />
 
+      <GoogleDriveSection
+        subjects={state.subjects || []}
+        onToast={addToast}
+        onImportToKnowledge={(df) => {
+          const subj = df.subject_id || 'General';
+          if (!(state.subjects || []).some((s) => s.name.toLowerCase() === subj.toLowerCase())) {
+            addSubject({ name: subj, description: '', color: hashColorFor(subj), icon: '📁', subcategories: [] });
+          }
+          addKnowledgeItem({
+            title: df.file_name,
+            category: subj,
+            sourceType: df.mime_type?.includes('pdf') ? 'PDF' : 'URL',
+            url: df.drive_url,
+            fileName: df.file_name,
+            fileSize: `${Math.max(1, Math.round((df.file_size || 0) / 1024))} KB`,
+            summary: df.extracted_text ? df.extracted_text.slice(0, 140) : `Google Drive file (${df.processing_status})`,
+            content: df.extracted_text || `Stored in Google Drive: ${df.drive_url}`,
+            tags: ['google-drive', subj.toLowerCase().split(' ')[0]],
+            concepts: [subj],
+          });
+        }}
+      />
+
       <ConfirmationDialog
         open={confirmReset}
         title="Reset Black Galaxy Workspace?"
@@ -2957,8 +2983,8 @@ export default function App() {
           };
           const fromId = ensureNode(src, 0);
           const toId = ensureNode(tgt, 320);
-          const wireExists = p.meshWires.some((w) => w.from === fromId && w.to === toId);
-          const wires = wireExists ? p.meshWires : [...p.meshWires, { id: `w-${Date.now()}`, from: fromId, to: toId }];
+          const wireExists = p.meshWires.some((w) => w.source === fromId && w.target === toId);
+          const wires = wireExists ? p.meshWires : [...p.meshWires, { id: `w-${Date.now()}`, source: fromId, target: toId, color: '#E4E4E7' }];
           return { ...p, meshNodes: nodes, meshWires: wires };
         });
         addToast(`Connected "${src.title}" → "${tgt.title}" on Galaxy Mesh.`);
@@ -3176,6 +3202,7 @@ export default function App() {
                   setActivePage('graph');
                 }}
                 onSelectItem={setSelectedDoc}
+                onOpenCapture={() => setCaptureMode('note')}
               />
             )}
             {activePage === 'graph' && (
@@ -3255,30 +3282,7 @@ export default function App() {
         </div>
 
         <CaptureModal mode={captureMode} editItem={editItem} onClose={() => { setCaptureMode(null); setEditItem(null); }} />
-        <GoogleDriveSection
-        subjects={state.subjects || []}
-        onToast={addToast}
-        onImportToKnowledge={(df) => {
-          const subj = df.subject_id || 'General';
-          if (!(state.subjects || []).some((s) => s.name.toLowerCase() === subj.toLowerCase())) {
-            addSubject({ name: subj, description: '', color: hashColorFor(subj), icon: '📁', subcategories: [] });
-          }
-          addKnowledgeItem({
-            title: df.file_name,
-            category: subj,
-            sourceType: df.mime_type?.includes('pdf') ? 'PDF' : 'URL',
-            url: df.drive_url,
-            fileName: df.file_name,
-            fileSize: `${Math.max(1, Math.round((df.file_size || 0) / 1024))} KB`,
-            summary: df.extracted_text ? df.extracted_text.slice(0, 140) : `Google Drive file (${df.processing_status})`,
-            content: df.extracted_text || `Stored in Google Drive: ${df.drive_url}`,
-            tags: ['google-drive', subj.toLowerCase().split(' ')[0]],
-            concepts: [subj],
-          });
-        }}
-      />
-
-      <ConfirmationDialog
+        <ConfirmationDialog
           open={!!deleteTarget}
           title="Delete Knowledge Item?"
           description={`Remove "${deleteTarget?.title}" from your MindGraph library?`}

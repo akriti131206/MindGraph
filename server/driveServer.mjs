@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import multer from 'multer';
 import { createClient } from '@supabase/supabase-js';
 
-// Load .env manually so server-side secrets never touch Vite client bundle
-const envPath = path.resolve(process.cwd(), '.env');
+// Load .env relative to this file so it works from any working directory
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const envPath = path.resolve(__dirname, '..', '.env');
 if (fs.existsSync(envPath)) {
   for (const line of fs.readFileSync(envPath, 'utf8').split('\n')) {
     const trimmed = line.trim();
@@ -628,6 +630,11 @@ app.delete('/api/drive/files/:driveFileId', async (req, res) => {
     .eq('drive_file_id', driveFileId);
 
   res.json({ removed: true, deletedFromDrive: deleteFromDrive });
+});
+
+// Global JSON error handler (catches multer file-size/type errors cleanly)
+app.use((err, _req, res, _next) => {
+  res.status(400).json({ error: err?.message || 'Bad request' });
 });
 
 app.listen(PORT, '0.0.0.0', () => {
