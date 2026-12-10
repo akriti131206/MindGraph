@@ -75,6 +75,23 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
   useEffect(() => {
     fetchStatus();
     loadSavedDriveFiles();
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      // Reset Drive state when user account changes, then reload for the new account
+      setStatus({ connected: false });
+      setDriveFiles([]);
+      setPickerResults([]);
+      setPreviewFile(null);
+      setClientId('');
+      setClientSecret('');
+      setLastSyncText('');
+      if (session?.user) {
+        fetchStatus();
+        loadSavedDriveFiles();
+      }
+    });
+
+    return () => listener.subscription.unsubscribe();
   }, []);
 
   const handleSaveConfig = async (e: React.FormEvent) => {
@@ -264,6 +281,13 @@ export const GoogleDriveSection: React.FC<GoogleDriveSectionProps> = ({
                 className="px-3 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] text-xs text-[#F4F4F5]"
               >
                 {syncing ? 'Syncing...' : 'Sync Drive'}
+              </button>
+              <button
+                onClick={handleConnect}
+                disabled={loading}
+                className="px-3 py-1.5 rounded-lg bg-black border border-white/[0.12] text-xs text-[#E4E4E7] hover:text-white"
+              >
+                Switch Account
               </button>
               <button
                 onClick={handleDisconnect}

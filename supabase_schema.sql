@@ -1,4 +1,4 @@
--- Run this in your Supabase SQL Editor (https://supabase.com/dashboard/project/nqsyttaprbdaiunxzgqz/sql)
+-- Run this in your Supabase SQL Editor (https://supabase.com/dashboard/project/ruorkgkwwsqsdazpbyxs/sql)
 
 -- 1. Developer Git Projects table
 create table if not exists public.git_projects (

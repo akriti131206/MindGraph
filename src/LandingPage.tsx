@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import PatternWaves from './PatternWaves';
 
 interface LandingPageProps {
   onEnterApp: (initialTab?: string) => void;
@@ -62,12 +63,12 @@ const ATM_CARDS: AtmCardData[] = [
     valid: '12/30',
     cvv: '814',
     gradient:
-      'linear-gradient(135deg, rgba(16, 10, 24, 0.96) 0%, rgba(5, 5, 8, 0.98) 44%, rgba(168, 85, 247, 0.45) 76%, rgba(245, 158, 11, 0.32) 100%)',
-    borderClass: 'border-amber-300/35 hover:border-amber-300/70',
-    glowColor: 'rgba(245, 158, 11, 0.28)',
-    accentText: 'text-amber-200',
-    badgeClass: 'bg-amber-400/15 border-amber-300/35 text-amber-200',
-    dotClass: 'text-amber-300/80',
+      'linear-gradient(135deg, rgba(18, 15, 23, 0.94) 0%, rgba(6, 6, 8, 0.97) 52%, rgba(255, 255, 255, 0.12) 100%)',
+    borderClass: 'border-white/[0.12] hover:border-white/[0.28]',
+    glowColor: 'rgba(255, 255, 255, 0.12)',
+    accentText: 'text-[#F4F4F5]',
+    badgeClass: 'bg-white/[0.06] border-white/[0.16] text-[#E4E4E7]',
+    dotClass: 'text-[#E4E4E7]/80',
   },
   {
     name: 'GAURAV',
@@ -78,12 +79,12 @@ const ATM_CARDS: AtmCardData[] = [
     valid: '12/30',
     cvv: '529',
     gradient:
-      'linear-gradient(135deg, rgba(8, 18, 24, 0.96) 0%, rgba(5, 5, 8, 0.98) 44%, rgba(56, 189, 248, 0.42) 76%, rgba(16, 185, 129, 0.34) 100%)',
-    borderClass: 'border-cyan-400/35 hover:border-emerald-300/70',
-    glowColor: 'rgba(56, 189, 248, 0.28)',
-    accentText: 'text-cyan-200',
-    badgeClass: 'bg-cyan-400/15 border-cyan-300/35 text-cyan-200',
-    dotClass: 'text-cyan-300/80',
+      'linear-gradient(135deg, rgba(18, 15, 23, 0.94) 0%, rgba(6, 6, 8, 0.97) 52%, rgba(255, 255, 255, 0.09) 100%)',
+    borderClass: 'border-white/[0.12] hover:border-white/[0.28]',
+    glowColor: 'rgba(255, 255, 255, 0.1)',
+    accentText: 'text-[#F4F4F5]',
+    badgeClass: 'bg-white/[0.06] border-white/[0.16] text-[#E4E4E7]',
+    dotClass: 'text-[#E4E4E7]/80',
   },
 ];
 
@@ -261,6 +262,38 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
 
   return (
     <div className="relative z-10 w-full min-h-screen px-6 py-7 md:px-12">
+      {/* Full-Landing-Page PatternWaves Backdrop */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-0 pointer-events-none"
+      >
+        <PatternWaves
+          preset="silk"
+          color="#ffffff"
+          backgroundColor="#120f17"
+          fade="edges"
+          interactive
+          cursorSize={50}
+          cursorStrength={0.6}
+          pattern="square"
+          wave="silk"
+          spacing={9}
+          markSize={0.95}
+          depth={0.95}
+          light={0}
+          shine={0.8}
+          contrast={1.2}
+          speed={0.35}
+          scale={1}
+          direction={20}
+          opacity={1}
+          fadeSize={0.5}
+          characters=".:-=+*#%@"
+          intro
+          paused={false}
+        />
+      </div>
+
       {/* "M" Reveal Overlay */}
       {phase !== 'ready' && (
         <div
@@ -314,7 +347,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
 
       {/* 3D Scroll-Depth Hero */}
       <section
-        className={`min-h-[78vh] flex flex-col items-center justify-center text-center max-w-3xl mx-auto space-y-6 transition-opacity duration-700 ${
+        className={`relative z-10 min-h-[78vh] flex flex-col items-center justify-center text-center max-w-3xl mx-auto space-y-6 transition-opacity duration-700 ${
           phase === 'ready' ? 'opacity-100' : 'opacity-0'
         }`}
         style={{
@@ -350,7 +383,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
       </section>
 
       {/* 3D Scrollable Past → Future Component Layers */}
-      <section className="max-w-4xl mx-auto py-12 space-y-8">
+      <section className="relative z-10 max-w-4xl mx-auto py-12 space-y-8">
         {SHOWCASE_COMPONENTS.map((item, idx) => {
           const offset = Math.max(-1, Math.min(1, (scrollY - (idx + 1) * 220) / 380));
           const rotateX = offset * -8;
@@ -386,7 +419,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp }) => {
       </section>
 
       {/* Fully 3D Rotatable Combo-Color ATM Cards: Aisha & Gaurav */}
-      <section className="max-w-4xl mx-auto pb-16 pt-4 grid grid-cols-1 md:grid-cols-2 gap-8">
+      <section className="relative z-10 max-w-4xl mx-auto pb-16 pt-4 grid grid-cols-1 md:grid-cols-2 gap-8">
         {ATM_CARDS.map((card) => (
           <RotatableAtmCard key={card.name} card={card} />
         ))}

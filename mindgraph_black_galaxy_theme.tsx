@@ -13,7 +13,9 @@ import { AuthGate } from './src/AuthGate';
 import { SubjectManager } from './src/SubjectManager';
 import { SmartSearch } from './src/SmartSearch';
 import { GoogleDriveSection } from './src/GoogleDriveSection';
+import NeonGlyphs from './src/NeonGlyphs';
 import { supabase } from './src/supabaseClient';
+import { loadGraphFromSupabase, syncGraphToSupabase, deleteGraphRecord } from './src/graphSync';
 
 // ============================================================================
 // 1. INLINE SVG ICONS (REACT 18 COMPATIBLE — ZERO EXTERNAL ICON DEPENDENCIES)
@@ -304,17 +306,6 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
       tilt: 0.34 + Math.random() * 0.08
     }));
 
-    // Gravitational infall particles inhaled and accelerated by the center purple black hole
-    const infallColors = ['#E9D5FF', '#C084FC', '#A855F7', '#7E22CE', '#D4D4D8'];
-    const infallParticles = Array.from({ length: 180 }, (_, i) => ({
-      angle: Math.random() * Math.PI * 2,
-      radius: 46 + Math.random() * Math.max(window.innerWidth, window.innerHeight) * 0.55,
-      baseSpeed: 0.004 + Math.random() * 0.007,
-      inward: 0.35 + Math.random() * 0.85,
-      size: 0.8 + Math.random() * 1.6,
-      color: infallColors[i % infallColors.length],
-    }));
-
     const accentRgb =
       accentKey === 'event-horizon'
         ? { c1: [161, 161, 170], c2: [82, 82, 91] }
@@ -425,69 +416,6 @@ const BlackGalaxyBackdrop = ({ mode = 'deep-galaxy', accentKey = 'starlight' }) 
       veil.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = veil;
       ctx.fillRect(0, 0, width, height);
-
-      // Center Purple Black Hole inhaling and accelerating particles inward
-      const bhX = width * 0.5 - mx * 0.45;
-      const bhY = height * 0.5 - my * 0.45;
-      const bhR = 78;
-      const maxR = Math.max(width, height) * 0.65;
-
-      const bhHalo = ctx.createRadialGradient(bhX, bhY, bhR * 0.85, bhX, bhY, bhR * 4.2);
-      bhHalo.addColorStop(0, 'rgba(192, 132, 252, 0.38)');
-      bhHalo.addColorStop(0.28, 'rgba(147, 51, 234, 0.22)');
-      bhHalo.addColorStop(0.6, 'rgba(88, 28, 135, 0.09)');
-      bhHalo.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = bhHalo;
-      ctx.beginPath();
-      ctx.arc(bhX, bhY, bhR * 4.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Inhale & accelerate particles along a 3D-tilted spiral into the event horizon
-      for (let p = 0; p < infallParticles.length; p++) {
-        const ip = infallParticles[p];
-        const prevAngle = ip.angle;
-        const prevRadius = ip.radius;
-
-        // Stronger gravitational acceleration as radius approaches the black hole
-        const gravityBoost = Math.pow(220 / Math.max(26, ip.radius), 1.35);
-        ip.angle += ip.baseSpeed * (1 + gravityBoost * 1.65);
-        ip.radius -= ip.inward * (0.45 + gravityBoost * 0.9);
-
-        if (ip.radius <= bhR * 0.92) {
-          ip.radius = maxR * (0.75 + Math.random() * 0.35);
-          ip.angle = Math.random() * Math.PI * 2;
-          continue;
-        }
-
-        const px = bhX + Math.cos(ip.angle) * ip.radius;
-        const py = bhY + Math.sin(ip.angle) * ip.radius * 0.72;
-        const prevX = bhX + Math.cos(prevAngle) * prevRadius;
-        const prevY = bhY + Math.sin(prevAngle) * prevRadius * 0.72;
-
-        const heat = Math.min(1, 0.25 + gravityBoost * 0.35);
-        ctx.globalAlpha = heat;
-        ctx.strokeStyle = ip.color;
-        ctx.lineWidth = ip.size * (0.9 + Math.min(1.4, gravityBoost * 0.25));
-        ctx.beginPath();
-        ctx.moveTo(prevX, prevY);
-        ctx.lineTo(px, py);
-        ctx.stroke();
-
-        ctx.fillStyle = ip.color;
-        ctx.beginPath();
-        ctx.arc(px, py, ip.size, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      // Pitch-black event horizon core
-      ctx.fillStyle = '#000000';
-      ctx.beginPath();
-      ctx.arc(bhX, bhY, bhR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(216, 180, 254, 0.6)';
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
 
       // Interactive 3D neural constellation with mouse yaw/pitch, dynamic edges & cursor pull
       const cx = width * 0.5;
@@ -944,6 +872,36 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
 
   const fileInputRef = useRef(null);
   const [uploadTargetNodeId, setUploadTargetNodeId] = useState(null);
+  const [suggestedBridges, setSuggestedBridges] = useState([]);
+  const [loadingBridges, setLoadingBridges] = useState(false);
+
+  const findBridges = async () => {
+    setLoadingBridges(true);
+    try {
+      const { data: sess } = await supabase.auth.getSession();
+      const token = sess?.session?.access_token;
+      if (!token) {
+        addToast('Sign in to fetch graph bridges.', 'error');
+        return;
+      }
+      const res = await fetch('/api/graph/bridges', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        addToast(data.error || 'Failed to find bridges', 'error');
+        return;
+      }
+      setSuggestedBridges(data.bridges || []);
+      if (!(data.bridges || []).length) {
+        addToast('No new unlinked bridges found yet.');
+      }
+    } catch (err) {
+      addToast(err?.message || 'Bridge lookup failed', 'error');
+    } finally {
+      setLoadingBridges(false);
+    }
+  };
 
   useEffect(() => {
     if (autoSpawnPdf) {
@@ -1366,8 +1324,43 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
           >
             Arrange
           </button>
+          <button
+            onClick={findBridges}
+            disabled={loadingBridges}
+            className="px-2.5 py-1.5 rounded-lg bg-black border border-white/[0.08] text-[#E4E4E7] hover:text-white hover:border-white/[0.2] text-[11px] font-medium disabled:opacity-50"
+            title="Find unlinked cross-source knowledge bridges"
+          >
+            {loadingBridges ? 'Scanning...' : 'Find Bridges'}
+          </button>
         </div>
       </div>
+
+      {suggestedBridges.length > 0 && (
+        <div className="px-3.5 py-2.5 rounded-xl bg-[#06060A]/90 border border-white/[0.1] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold text-[#38BDF8]">Suggested Bridges:</span>
+            {suggestedBridges.slice(0, 4).map((b) => (
+              <button
+                key={`${b.sourceId}-${b.targetId}`}
+                onClick={() => {
+                  addMeshWire(b.sourceId, b.targetId, '#38BDF8');
+                  setSuggestedBridges((prev) => prev.filter((x) => !(x.sourceId === b.sourceId && x.targetId === b.targetId)));
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.12] text-[11px] text-[#F8FAFC] transition-colors"
+                title={`Shared: ${(b.sharedKeywords || []).join(', ')}`}
+              >
+                Wire {b.sourceLabel} ↔ {b.targetLabel}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => setSuggestedBridges([])}
+            className="text-[11px] text-[#94A3B8] hover:text-white"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Main Deep-Space Black Plane Mesh Workspace + Right Inspector */}
       <div className="flex-1 flex gap-3 min-h-0 relative">
@@ -1384,7 +1377,35 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
             background: 'radial-gradient(circle at 50% 45%, rgba(16, 18, 28, 0.55) 0%, rgba(0, 0, 0, 0.96) 100%)'
           }}
         >
-
+          {/* NeonGlyphs 3D Backdrop */}
+          <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
+            <NeonGlyphs
+              colors={["#a6f3fa", "#ea6fe0", "#6fd6f7", "#d351b6", "#5aaef0"]}
+              cellSize={16}
+              depth={12}
+              tilt={25}
+              turn={0}
+              perspective={60}
+              sway={0.5}
+              density={0.1}
+              speed={0.15}
+              trails={0.25}
+              glow={0.75}
+              scramble={0.5}
+              fade={0.75}
+              aberration={0.5}
+              mouseInteraction
+              burstOnClick
+              characters="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*+=<>?!"
+              rotation={0}
+              flicker={0.5}
+              brightness={1}
+              variation={0}
+              opacity={1}
+              intro
+              lightMode={false}
+            />
+          </div>
 
           {/* Transformed World Layer */}
           <div
@@ -2136,7 +2157,7 @@ const AskMindGraphPage = ({ prefillPrompt, onClearPrefill, onOpenDoc }) => {
     }
   }, [prefillPrompt, onClearPrefill]);
 
-  const sendPrompt = (text) => {
+  const sendPrompt = async (text) => {
     const clean = text.trim();
     if (!clean || thinking) return;
     let cid = activeConvId;
@@ -2147,11 +2168,42 @@ const AskMindGraphPage = ({ prefillPrompt, onClearPrefill, onOpenDoc }) => {
     appendMessages(cid, [{ id: `m-${Date.now()}`, role: 'user', content: clean, timestamp: new Date().toISOString() }]);
     setInput('');
     setThinking(true);
-    setTimeout(() => {
-      const res = mindGraphService.queryLocalRag(clean, state.knowledgeItems, state.meshNodes);
-      appendMessages(cid, [{ id: `m-${Date.now() + 1}`, role: 'assistant', content: res.content, sources: res.sources, timestamp: new Date().toISOString() }]);
-      setThinking(false);
-    }, 480);
+
+    try {
+      const { data: sess } = await supabase.auth.getSession();
+      const token = sess?.session?.access_token;
+      const resp = await fetch('/api/graph/ask', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          question: clean,
+          items: state.knowledgeItems,
+          nodes: state.meshNodes,
+          wires: state.meshWires,
+        }),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        appendMessages(cid, [{
+          id: `m-${Date.now() + 1}`,
+          role: 'assistant',
+          content: data.answer,
+          sources: data.sources || [],
+          timestamp: new Date().toISOString(),
+        }]);
+        setThinking(false);
+        return;
+      }
+    } catch {
+      // Fallback to local RAG if backend is unreachable
+    }
+
+    const res = mindGraphService.queryLocalRag(clean, state.knowledgeItems, state.meshNodes);
+    appendMessages(cid, [{ id: `m-${Date.now() + 1}`, role: 'assistant', content: res.content, sources: res.sources, timestamp: new Date().toISOString() }]);
+    setThinking(false);
   };
 
   return (
@@ -2619,46 +2671,50 @@ const SettingsPage = () => {
       <GoogleDriveSection
         subjects={state.subjects || []}
         onToast={addToast}
-        onImportToKnowledge={(df) => {
+        onImportToKnowledge={async (df) => {
           const subj = df.subject_id || 'General';
           if (!(state.subjects || []).some((s) => s.name.toLowerCase() === subj.toLowerCase())) {
             addSubject({ name: subj, description: '', color: hashColorFor(subj), icon: '📁', subcategories: [] });
           }
+          const summary = df.extracted_text ? df.extracted_text.slice(0, 140) : `Google Drive file (${df.processing_status})`;
+          const content = df.extracted_text || `Stored in Google Drive: ${df.drive_url}`;
+          const tags = ['google-drive', subj.toLowerCase().split(' ')[0]];
           addKnowledgeItem({
+            externalId: df.drive_file_id,
+            source: 'drive',
             title: df.file_name,
             category: subj,
             sourceType: df.mime_type?.includes('pdf') ? 'PDF' : 'URL',
             url: df.drive_url,
             fileName: df.file_name,
             fileSize: `${Math.max(1, Math.round((df.file_size || 0) / 1024))} KB`,
-            summary: df.extracted_text ? df.extracted_text.slice(0, 140) : `Google Drive file (${df.processing_status})`,
-            content: df.extracted_text || `Stored in Google Drive: ${df.drive_url}`,
-            tags: ['google-drive', subj.toLowerCase().split(' ')[0]],
+            summary,
+            content,
+            tags,
             concepts: [subj],
           });
-        }}
-      />
-
-      <GoogleDriveSection
-        subjects={state.subjects || []}
-        onToast={addToast}
-        onImportToKnowledge={(df) => {
-          const subj = df.subject_id || 'General';
-          if (!(state.subjects || []).some((s) => s.name.toLowerCase() === subj.toLowerCase())) {
-            addSubject({ name: subj, description: '', color: hashColorFor(subj), icon: '📁', subcategories: [] });
+          try {
+            const { data: sess } = await supabase.auth.getSession();
+            const token = sess?.session?.access_token;
+            if (token) {
+              await fetch('/api/graph/ingest', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({
+                  source: 'drive',
+                  externalId: df.drive_file_id,
+                  title: df.file_name,
+                  category: subj,
+                  summary,
+                  content,
+                  tags,
+                  url: df.drive_url,
+                }),
+              });
+            }
+          } catch {
+            // Non-blocking graph ingest
           }
-          addKnowledgeItem({
-            title: df.file_name,
-            category: subj,
-            sourceType: df.mime_type?.includes('pdf') ? 'PDF' : 'URL',
-            url: df.drive_url,
-            fileName: df.file_name,
-            fileSize: `${Math.max(1, Math.round((df.file_size || 0) / 1024))} KB`,
-            summary: df.extracted_text ? df.extracted_text.slice(0, 140) : `Google Drive file (${df.processing_status})`,
-            content: df.extracted_text || `Stored in Google Drive: ${df.drive_url}`,
-            tags: ['google-drive', subj.toLowerCase().split(' ')[0]],
-            concepts: [subj],
-          });
         }}
       />
 
@@ -2824,6 +2880,48 @@ export default function App() {
     mindGraphService.save(state);
   }, [state]);
 
+  const supaHydratedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const uid = supaUser?.id;
+    if (!uid) {
+      supaHydratedRef.current = null;
+      return;
+    }
+    let cancelled = false;
+    loadGraphFromSupabase(uid).then((remote) => {
+      if (cancelled) return;
+      supaHydratedRef.current = uid;
+      if (remote) {
+        setState((prev) => ({
+          ...prev,
+          knowledgeItems: remote.knowledgeItems,
+          meshNodes: remote.meshNodes,
+          meshWires: remote.meshWires,
+        }));
+      } else {
+        // Fresh account with no saved cloud graph yet: reset to clean default workspace
+        setState(getDefaultState());
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [supaUser?.id]);
+
+  useEffect(() => {
+    const uid = supaUser?.id;
+    if (!uid || supaHydratedRef.current !== uid) return;
+    const timer = setTimeout(() => {
+      syncGraphToSupabase(uid, {
+        knowledgeItems: state.knowledgeItems,
+        meshNodes: state.meshNodes,
+        meshWires: state.meshWires,
+      });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [supaUser?.id, state.knowledgeItems, state.meshNodes, state.meshWires]);
+
   const addToast = useCallback((message, type = 'success') => {
     const id = Date.now() + Math.random();
     setToasts((prev) => [...prev, { id, message, type }]);
@@ -2849,6 +2947,7 @@ export default function App() {
           knowledgeItems: p.knowledgeItems.filter((i) => i.id !== id),
           collections: p.collections.map((c) => ({ ...c, itemIds: c.itemIds.filter((x) => x !== id) }))
         }));
+        if (supaUser?.id) deleteGraphRecord('knowledge_items', supaUser.id, id);
         addToast('Item deleted.');
       },
       addMeshNode: (node) => {
@@ -2866,6 +2965,7 @@ export default function App() {
           meshNodes: p.meshNodes.filter((n) => n.id !== id),
           meshWires: p.meshWires.filter((w) => w.source !== id && w.target !== id)
         }));
+        if (supaUser?.id) deleteGraphRecord('graph_nodes', supaUser.id, id);
         addToast('Node removed from Galaxy Mesh.');
       },
       addMeshWire: (source, target, color = '#E2E8F0') => {
@@ -2877,6 +2977,7 @@ export default function App() {
       },
       deleteMeshWire: (id) => {
         setState((p) => ({ ...p, meshWires: p.meshWires.filter((w) => w.id !== id) }));
+        if (supaUser?.id) deleteGraphRecord('graph_edges', supaUser.id, id);
         addToast('Cable disconnected.');
       },
       acceptDiscovery: (id) => {
@@ -3100,22 +3201,36 @@ export default function App() {
             })}
           </nav>
 
-          {/* Bottom Profile */}
-          <div className="p-3 border-t border-white/[0.08]">
+          {/* Bottom Profile & Account Switcher */}
+          <div className="p-3 border-t border-white/[0.08] space-y-2">
             <button
               onClick={() => setActivePage('settings')}
               className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-[#0B0B10] hover:bg-white/[0.06] border border-white/[0.08] text-left"
             >
-              <div className="w-7 h-7 rounded-full bg-white/[0.12] border border-white/[0.2] flex items-center justify-center text-xs font-bold text-[#F8FAFC] shrink-0">
-                {(state.settings.profile.name || 'A')[0]}
+              <div className="w-7 h-7 rounded-full bg-white/[0.12] border border-white/[0.2] flex items-center justify-center text-xs font-bold text-[#F8FAFC] shrink-0 uppercase">
+                {(supaUser?.email || state.settings.profile.name || 'A')[0]}
               </div>
               {!collapsed && (
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-[#F8FAFC] truncate">{state.settings.profile.name}</p>
-                  <p className="text-[10px] text-[#38BDF8] truncate">Black Galaxy Pro</p>
+                  <p className="text-xs font-medium text-[#F8FAFC] truncate">
+                    {supaUser?.email || state.settings.profile.name}
+                  </p>
+                  <p className="text-[10px] text-[#38BDF8] truncate">Supabase Account</p>
                 </div>
               )}
             </button>
+            {!collapsed && (
+              <button
+                onClick={async () => {
+                  await supabase.auth.signOut();
+                  setState(getDefaultState());
+                  addToast('Signed out. Sign in with another account.');
+                }}
+                className="w-full py-1.5 rounded-lg bg-black hover:bg-white/[0.06] border border-white/[0.08] text-[11px] text-[#94A3B8] hover:text-white transition-colors"
+              >
+                Sign Out / Switch Account
+              </button>
+            )}
           </div>
         </aside>
 

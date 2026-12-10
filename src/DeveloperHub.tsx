@@ -168,6 +168,49 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
     }
   };
 
+  const handleIngestReposToGraph = async () => {
+    if (!projects.length) {
+      notify('Sync or add GitHub projects first.');
+      return;
+    }
+    const { data: sess } = await supabase.auth.getSession();
+    const token = sess?.session?.access_token;
+    if (!token) return;
+    setSyncing(true);
+    let ingested = 0;
+    let wired = 0;
+    for (const repo of projects) {
+      try {
+        const res = await fetch('/api/graph/ingest', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            source: 'github',
+            externalId: repo.repo_name,
+            title: repo.repo_name,
+            category: repo.language || 'Developer',
+            summary: repo.description || `GitHub repository (${repo.language || 'Code'})`,
+            content: `${repo.repo_name} — ${repo.description || ''}\nURL: ${repo.repo_url}`,
+            tags: ['github', (repo.language || 'code').toLowerCase()],
+            url: repo.repo_url,
+          }),
+        });
+        if (res.ok) {
+          const d = await res.json();
+          ingested++;
+          wired += (d.newEdges || []).length;
+        }
+      } catch {
+        // Continue remaining repos
+      }
+    }
+    setSyncing(false);
+    notify(`Ingested ${ingested} repos into Knowledge Graph (${wired} auto-wired edges).`);
+  };
+
   if (!user) {
     return (
       <div className="max-w-md mx-auto mt-10 p-6 rounded-2xl bg-[#060608]/90 border border-white/[0.1] backdrop-blur-xl">
@@ -241,6 +284,13 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
             {syncing ? 'Syncing...' : 'Sync GitHub Repos'}
           </button>
           <button
+            onClick={handleIngestReposToGraph}
+            disabled={syncing || projects.length === 0}
+            className="px-3 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.12] text-xs font-medium text-[#F8FAFC] disabled:opacity-40"
+          >
+            Ingest to Graph
+          </button>
+          <button
             onClick={handleSignOut}
             className="px-3 py-1.5 rounded-lg bg-black border border-white/[0.12] text-xs text-[#94A3B8] hover:text-white"
           >
@@ -262,12 +312,25 @@ export const DeveloperHub: React.FC<{ onToast?: (msg: string) => void }> = ({ on
           />
           <select
             value={provider}
-            onChange={(e) => setProvider(e.target.value)}
+            onChange={(e) => {
+              const p = e.target.value;
+              setProvider(p);
+              const defaults: Record<string, string> = {
+                github: 'GITHUB_PAT',
+                gemini: 'GEMINI_API_KEY',
+                openai: 'OPENAI_API_KEY',
+                google_drive: 'GOOGLE_DRIVE_KEY',
+                other: 'CUSTOM_API_KEY',
+              };
+              if (defaults[p]) setKeyName(defaults[p]);
+            }}
             className="px-3 py-2 rounded-lg bg-black border border-white/[0.12] text-xs text-[#F8FAFC]"
           >
-            <option value="github">GitHub</option>
-            <option value="openai">OpenAI</option>
-            <option value="other">Other</option>
+            <option value="github">GitHub (Repo Sync)</option>
+            <option value="gemini">Gemini AI (Ask MindGraph)</option>
+            <option value="openai">OpenAI (Ask MindGraph)</option>
+            <option value="google_drive">Google Drive (Special Use)</option>
+            <option value="other">Other / Custom</option>
           </select>
           <input
             type="password"

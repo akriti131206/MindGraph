@@ -1,5 +1,5 @@
 -- Run this in your Supabase SQL Editor:
--- https://supabase.com/dashboard/project/nqsyttaprbdaiunxzgqz/sql/new
+-- https://supabase.com/dashboard/project/ruorkgkwwsqsdazpbyxs/sql/new
 
 -- 1. Server-side only Google OAuth tokens (RLS enabled with NO public/client policies)
 create table if not exists public.google_drive_tokens (

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import multer from 'multer';
 import { createClient } from '@supabase/supabase-js';
+import { registerGraphRoutes } from './graphRoutes.mjs';
 
 // Load .env relative to this file so it works from any working directory
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -242,7 +243,7 @@ app.get('/api/drive/auth-url', async (req, res) => {
     response_type: 'code',
     scope: 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email',
     access_type: 'offline',
-    prompt: 'consent',
+    prompt: 'select_account consent',
     state,
   });
 
@@ -631,6 +632,8 @@ app.delete('/api/drive/files/:driveFileId', async (req, res) => {
 
   res.json({ removed: true, deletedFromDrive: deleteFromDrive });
 });
+
+registerGraphRoutes(app, { supabaseAdmin, requireUser });
 
 // Global JSON error handler (catches multer file-size/type errors cleanly)
 app.use((err, _req, res, _next) => {
