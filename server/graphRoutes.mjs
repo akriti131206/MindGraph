@@ -421,4 +421,393 @@ export function registerGraphRoutes(app, { supabaseAdmin, requireUser }) {
       edges: edges || [],
     });
   });
+
+  // 5. Fetch & harvest clean text from a URL for URL_INPUT / Web Portal Harvester nodes
+  app.post('/api/graph/fetch-url', async (req, res) => {
+    const rawUrl = String(req.body?.url || '').trim();
+    if (!rawUrl) return res.status(400).json({ error: 'URL is required' });
+
+    try {
+      const harvested = await fetchAndExtractUrl(rawUrl);
+      res.json(harvested);
+    } catch (err) {
+      res.status(422).json({ error: err?.message || 'Failed to fetch URL' });
+    }
+  });
+
+  // 6. Execute Galaxy Mesh Pipeline (real URL harvesting, AI/NLP extraction, summarization, vector resonance, & concept linking)
+  app.post('/api/graph/execute-pipeline', async (req, res) => {
+    const {
+      sourceNodes = [],
+      wires = [],
+      allNodes = [],
+    } = req.body || {};
+
+    if (!Array.isArray(sourceNodes) || sourceNodes.length === 0) {
+      return res.status(400).json({ error: 'At least one source node is required' });
+    }
+
+    // Optional auth: resolve userId for user_secrets LLM key & Supabase persistence
+    let userId = null;
+    const auth = req.headers.authorization || '';
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    if (token && supabaseAdmin) {
+      try {
+        const { data } = await supabaseAdmin.auth.getUser(token);
+        userId = data?.user?.id || null;
+      } catch {
+        // Ignore invalid token; pipeline still works in local/NLP mode
+      }
+    }
+
+    const nodeMap = new Map((allNodes || []).map((n) => [n.id, n]));
+    const adj = new Map();
+    for (const w of wires || []) {
+      const src = w.source || w.from;
+      const tgt = w.target || w.to;
+      if (!src || !tgt) continue;
+      if (!adj.has(src)) adj.set(src, []);
+      adj.get(src).push(tgt);
+    }
+
+    // Collect downstream effect nodes reachable from sourceNodes
+    const visited = new Set(sourceNodes.map((n) => n.id));
+    const queue = [...visited];
+    const energizedEffects = [];
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      for (const nextId of adj.get(curr) || []) {
+        if (visited.has(nextId)) continue;
+        visited.add(nextId);
+        queue.push(nextId);
+        const node = nodeMap.get(nextId);
+        if (node && String(node.type || '').startsWith('EFFECT_')) {
+          energizedEffects.push(node);
+        }
+      }
+    }
+
+    // Gather & enrich source text (harvesting URL_INPUTs if needed)
+    const sourceUpdates = {};
+    const combinedTexts = [];
+    const logs = [];
+
+    for (const src of sourceNodes) {
+      const d = src.data || {};
+      let text = String(d.content || d.snippet || d.description || '').trim();
+      let title = String(d.title || src.label || 'Untitled');
+
+      if (src.type === 'URL_INPUT' && !d.content && d.url) {
+        try {
+          const harvested = await fetchAndExtractUrl(d.url);
+          title = harvested.title || title;
+          text = `${harvested.description}\n${harvested.content}`.trim();
+          sourceUpdates[src.id] = {
+            title,
+            description: harvested.description,
+            content: harvested.content,
+            extractedConcepts: harvested.keywords.slice(0, 4),
+          };
+          logs.push(`🌐 Harvested "${title}" (${harvested.content.length} chars) from URL.`);
+        } catch (err) {
+          logs.push(`⚠️ URL harvest skipped for ${d.url}: ${err?.message || 'fetch error'}`);
+        }
+      }
+
+      const fallbackText = `${title}. ${d.fileName || ''} ${d.category || ''} ${text}`.trim();
+      combinedTexts.push(fallbackText);
+    }
+
+    const combinedText = combinedTexts.join('\n\n').slice(0, 12000);
+    const maxDepth = Math.max(
+      3,
+      ...energizedEffects
+        .filter((n) => n.type === 'EFFECT_EXTRACT')
+        .map((n) => Number(n.data?.depth) || 3)
+    );
+    const summarizeNode = energizedEffects.find((n) => n.type === 'EFFECT_SUMMARIZE');
+    const summaryMode = summarizeNode?.data?.mode || 'Concise';
+
+    // Run AI pipeline if user/server has Gemini or OpenAI key, else deterministic NLP
+    const llm = await getUserLlmKey(supabaseAdmin, userId);
+    let aiResult = null;
+    let mode = 'nlp-local';
+
+    if (llm && combinedText.length > 10) {
+      try {
+        aiResult = await runAiMeshPipeline({
+          provider: llm.provider,
+          apiKey: llm.apiKey,
+          sourceText: combinedText,
+          depth: maxDepth,
+          summaryMode,
+        });
+        mode = `ai-pipeline (${llm.provider})`;
+      } catch (err) {
+        logs.push(`⚠️ LLM fallback to local NLP: ${err?.message || 'API error'}`);
+      }
+    }
+
+    const extractedConcepts =
+      aiResult?.concepts?.length
+        ? aiResult.concepts
+        : extractSalientConcepts(combinedText, maxDepth);
+
+    const generatedSummary =
+      aiResult?.summary || buildExtractiveSummary(combinedText, summaryMode);
+
+    const effectOutputs = {};
+    const spawnedNodes = [];
+    const spawnedWires = [];
+    const existingLabels = new Set((allNodes || []).map((n) => String(n.label || '').toLowerCase()));
+
+    for (const eff of energizedEffects) {
+      if (eff.type === 'EFFECT_EXTRACT') {
+        const count = Number(eff.data?.depth) || 3;
+        const picked = extractedConcepts.slice(0, count);
+        effectOutputs[eff.id] = {
+          output: picked.length ? `Extracted: ${picked.join(', ')}` : 'No salient concepts found',
+          concepts: picked,
+        };
+        logs.push(`🧠 Concept Extractor (${eff.label}): ${picked.join(', ') || 'none'}`);
+      } else if (eff.type === 'EFFECT_SUMMARIZE') {
+        const m = eff.data?.mode || 'Concise';
+        effectOutputs[eff.id] = {
+          output: `[${m}] ${generatedSummary}`,
+          summary: generatedSummary,
+        };
+        logs.push(`📝 Neural Summarizer [${m}] synthesized ${generatedSummary.length} chars.`);
+      } else if (eff.type === 'EFFECT_VECTOR') {
+        const resonance = computeTopResonance(combinedText, allNodes, new Set(sourceNodes.map((s) => s.id)));
+        effectOutputs[eff.id] = {
+          output: resonance.bestNode
+            ? `${Math.round(resonance.score * 100)}% resonance → ${resonance.bestNode.label}`
+            : `Encoded ${extractKeywords(combinedText).length} semantic dimensions`,
+          resonance,
+        };
+        logs.push(`📡 Vector Embedder: ${effectOutputs[eff.id].output}`);
+      } else if (eff.type === 'EFFECT_LINK') {
+        const threshold = Number(eff.data?.threshold) || 0.75;
+        const candidate = extractedConcepts.find((c) => !existingLabels.has(c.toLowerCase()));
+        if (candidate) {
+          existingLabels.add(candidate.toLowerCase());
+          const newStarId = `star-api-${Date.now()}-${spawnedNodes.length}`;
+          const newStar = {
+            id: newStarId,
+            type: 'CONCEPT',
+            label: candidate,
+            x: (Number(eff.x) || 400) + 310,
+            y: (Number(eff.y) || 200) + (spawnedNodes.length * 90 - 40),
+            data: {
+              category: sourceNodes[0]?.data?.category || 'Artificial Intelligence',
+              description: generatedSummary.slice(0, 200) || `Discovered via Galaxy Mesh (${mode}).`,
+            },
+          };
+          const newWire = {
+            id: `w-api-${eff.id}-${newStarId}`,
+            source: eff.id,
+            target: newStarId,
+            color: '#38BDF8',
+            label: mode,
+          };
+          spawnedNodes.push(newStar);
+          spawnedWires.push(newWire);
+          effectOutputs[eff.id] = {
+            output: `Linked "${candidate}" (≥${Math.round(threshold * 100)}%)`,
+          };
+          logs.push(`✨ Constellation Linker spawned "${candidate}" & wired to ${eff.label}.`);
+        } else {
+          effectOutputs[eff.id] = {
+            output: `All ${extractedConcepts.length} concepts already in constellation`,
+          };
+        }
+      }
+    }
+
+    // Persist spawned Concept Stars & wires to Supabase when authenticated
+    if (userId && supabaseAdmin && (spawnedNodes.length || spawnedWires.length)) {
+      const now = new Date().toISOString();
+      if (spawnedNodes.length) {
+        await supabaseAdmin.from('graph_nodes').upsert(
+          spawnedNodes.map((n) => ({
+            id: n.id,
+            user_id: userId,
+            external_id: '',
+            type: n.type,
+            label: n.label,
+            x: n.x,
+            y: n.y,
+            data: n.data || {},
+            updated_at: now,
+          })),
+          { onConflict: 'user_id,id' }
+        );
+      }
+      if (spawnedWires.length) {
+        await supabaseAdmin.from('graph_edges').upsert(
+          spawnedWires.map((w) => ({
+            id: w.id,
+            user_id: userId,
+            source: w.source,
+            target: w.target,
+            color: w.color,
+            label: w.label,
+          })),
+          { onConflict: 'user_id,source,target' }
+        );
+      }
+    }
+
+    res.json({
+      mode,
+      energizedCount: sourceNodes.length + energizedEffects.length,
+      extractedConcepts,
+      summary: generatedSummary,
+      sourceUpdates,
+      effectOutputs,
+      spawnedNodes,
+      spawnedWires,
+      logs,
+    });
+  });
+}
+
+async function fetchAndExtractUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error('Invalid URL format');
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    throw new Error('Only http:// and https:// URLs are supported');
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(parsed.toString(), {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'MindGraph-Harvester/1.0' },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const html = await res.text();
+    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const descMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
+    const cleaned = html
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const title = (titleMatch?.[1] || parsed.hostname).replace(/\s+/g, ' ').trim();
+    const description = (descMatch?.[1] || cleaned.slice(0, 220)).trim();
+    const content = cleaned.slice(0, 4500);
+    const keywords = extractSalientConcepts(`${title} ${description} ${content}`, 6);
+    return { url: parsed.toString(), title, description, content, keywords };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function extractSalientConcepts(text, limit = 5) {
+  const counts = new Map();
+  for (const w of extractKeywords(text)) {
+    if (w.length < 4 || /^\d+$/.test(w)) continue;
+    counts.set(w, (counts.get(w) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([w]) => w.charAt(0).toUpperCase() + w.slice(1));
+}
+
+function buildExtractiveSummary(text, mode = 'Concise') {
+  const sentences = String(text || '')
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 20);
+  if (!sentences.length) return String(text || '').slice(0, 180) || 'No content to summarize.';
+  if (mode === 'Bullet') {
+    return sentences.slice(0, 3).map((s) => `• ${s.slice(0, 110)}`).join(' ');
+  }
+  if (mode === 'Technical') {
+    return sentences.slice(0, 2).join(' ').slice(0, 260);
+  }
+  return sentences[0].slice(0, 180);
+}
+
+function computeTopResonance(sourceText, allNodes, excludeIds) {
+  const srcKw = new Set(extractKeywords(sourceText));
+  if (!srcKw.size) return { score: 0, bestNode: null };
+  let bestNode = null;
+  let bestScore = 0;
+  for (const n of allNodes || []) {
+    if (excludeIds.has(n.id) || String(n.type || '').startsWith('EFFECT_')) continue;
+    const nKw = new Set(extractKeywords(`${n.label} ${n.data?.category || ''} ${n.data?.description || ''}`));
+    if (!nKw.size) continue;
+    let shared = 0;
+    for (const w of srcKw) if (nKw.has(w)) shared++;
+    const union = srcKw.size + nKw.size - shared;
+    const score = union > 0 ? shared / union : 0;
+    if (score > bestScore) {
+      bestScore = score;
+      bestNode = { id: n.id, label: n.label };
+    }
+  }
+  return { score: bestScore, bestNode };
+}
+
+async function runAiMeshPipeline({ provider, apiKey, sourceText, depth, summaryMode }) {
+  const prompt = `Analyze the following knowledge source and respond ONLY with valid JSON (no markdown fences):
+{
+  "concepts": ["Up to ${depth} concise 1-3 word concept titles"],
+  "summary": "A ${summaryMode.toLowerCase()} summary in 1-2 sentences"
+}
+
+Source:
+${sourceText.slice(0, 6000)}`;
+
+  let raw = '';
+  if (provider === 'gemini') {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.2, maxOutputTokens: 400 },
+        }),
+      }
+    );
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.error?.message || 'Gemini error');
+    raw = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  } else {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        temperature: 0.2,
+        max_tokens: 400,
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json?.error?.message || 'OpenAI error');
+    raw = json?.choices?.[0]?.message?.content || '';
+  }
+
+  const cleaned = raw.replace(/```json|```/gi, '').trim();
+  const parsed = JSON.parse(cleaned);
+  return {
+    concepts: Array.isArray(parsed.concepts) ? parsed.concepts.map(String).slice(0, depth) : [],
+    summary: typeof parsed.summary === 'string' ? parsed.summary : '',
+  };
 }

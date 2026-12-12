@@ -967,7 +967,57 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
     return id;
   };
 
-  const runSimulation = (triggerSourceId = null) => {
+  const [fetchingUrl, setFetchingUrl] = useState(false);
+
+  const fetchUrlIntoNode = async (node) => {
+    const targetUrl = String(node?.data?.url || '').trim();
+    if (!targetUrl) {
+      addToast('Enter a valid http(s) URL first.', 'warning');
+      return;
+    }
+    setFetchingUrl(true);
+    try {
+      const res = await fetch('/api/graph/fetch-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: targetUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        addToast(data.error || 'Failed to fetch URL', 'error');
+        return;
+      }
+      updateMeshNode(node.id, {
+        data: {
+          ...node.data,
+          url: data.url,
+          title: data.title || node.data?.title,
+          description: data.description || '',
+          content: data.content || '',
+          extractedConcepts: data.keywords || [],
+        },
+      });
+      addKnowledgeItem({
+        title: data.title || targetUrl,
+        sourceType: 'URL',
+        url: data.url,
+        category: node.data?.category || 'Computer Science',
+        tags: ['web-harvest', ...(data.keywords || []).slice(0, 3).map((k) => k.toLowerCase())],
+        author: state.settings.profile.name,
+        summary: data.description || `Harvested from ${data.url}`,
+        content: data.content || data.description || '',
+        concepts: data.keywords || [],
+      });
+      setSimLogs((prev) => [`🌐 Harvested "${data.title}" (${(data.content || '').length} chars) via /api/graph/fetch-url`, ...prev].slice(0, 12));
+      addToast(`Harvested "${data.title}"!`);
+    } catch (err) {
+      addToast(err?.message || 'URL fetch failed', 'error');
+    } finally {
+      setFetchingUrl(false);
+    }
+  };
+
+  const runSimulation = async (triggerSourceId = null) => {
     if (simRunning) return;
     setSimRunning(true);
     setActiveNodeIds([]);
@@ -984,109 +1034,139 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
     }
 
     const log = (msg) => setSimLogs((prev) => [msg, ...prev].slice(0, 12));
-    log(`⚡ Simulation started from ${sources.map((s) => s.label).join(', ')}...`);
+    log(`⚡ Pipeline started from ${sources.map((s) => s.label).join(', ')}...`);
 
     const stage1Nodes = sources.map((s) => s.id);
     setActiveNodeIds(stage1Nodes);
 
+    const w1 = state.meshWires.filter((w) => stage1Nodes.includes(w.source));
+    const stage2Nodes = Array.from(new Set(w1.map((w) => w.target)));
+    const w2 = state.meshWires.filter((w) => stage2Nodes.includes(w.source));
+    const stage3Nodes = Array.from(new Set(w2.map((w) => w.target)));
+
     setTimeout(() => {
-      const w1 = state.meshWires.filter((w) => stage1Nodes.includes(w.source));
-      const stage2Nodes = Array.from(new Set(w1.map((w) => w.target)));
       setActiveWireIds(w1.map((w) => w.id));
       setActiveNodeIds((prev) => [...prev, ...stage2Nodes]);
-      log(`🌊 Energy pulse flowing through ${w1.length} cables into Effect Modules.`);
+    }, 250);
 
-      stage2Nodes.forEach((nid) => {
-        const node = state.meshNodes.find((n) => n.id === nid);
-        if (!node) return;
-        if (node.type === 'EFFECT_EXTRACT') {
-          updateMeshNode(nid, { data: { ...node.data, output: `Extracted ${node.data.depth || 3} high-salience concepts` } });
-        } else if (node.type === 'EFFECT_VECTOR') {
-          updateMeshNode(nid, { data: { ...node.data, output: `Encoded 1536-d vectors (0.94 resonance)` } });
-        } else if (node.type === 'EFFECT_SUMMARIZE') {
-          updateMeshNode(nid, { data: { ...node.data, output: `[${node.data.mode}] Synthesized 3 core insights` } });
-        }
+    try {
+      const { data: sess } = await supabase.auth.getSession();
+      const token = sess?.session?.access_token || '';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      const res = await fetch('/api/graph/execute-pipeline', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          sourceNodes: sources,
+          wires: state.meshWires,
+          allNodes: state.meshNodes,
+        }),
       });
+      const result = await res.json();
+      if (!res.ok) {
+        throw new Error(result.error || 'Pipeline execution failed');
+      }
 
-      setTimeout(() => {
-        const w2 = state.meshWires.filter((w) => stage2Nodes.includes(w.source));
-        const stage3Nodes = Array.from(new Set(w2.map((w) => w.target)));
-        setActiveWireIds((prev) => [...prev, ...w2.map((w) => w.id)]);
-        setActiveNodeIds((prev) => [...prev, ...stage3Nodes]);
+      setActiveWireIds([...w1.map((w) => w.id), ...w2.map((w) => w.id)]);
+      setActiveNodeIds((prev) => [...new Set([...prev, ...stage2Nodes, ...stage3Nodes])]);
 
-        setTimeout(() => {
-          const w3 = state.meshWires.filter((w) => stage3Nodes.includes(w.source));
-          const stage4Nodes = Array.from(new Set(w3.map((w) => w.target)));
-          setActiveWireIds((prev) => [...prev, ...w3.map((w) => w.id)]);
-          setActiveNodeIds((prev) => [...prev, ...stage4Nodes]);
-
-          const linker = state.meshNodes.find((n) => n.type === 'EFFECT_LINK' && (stage2Nodes.includes(n.id) || stage3Nodes.includes(n.id)));
-          const srcPdf = sources.find((s) => s.type === 'PDF_INPUT');
-          if (linker && srcPdf) {
-            const candidateNames = srcPdf.data?.extractedConcepts || ['Graph Attention', 'Latent Space', 'Neural Scaling'];
-            const nextConcept = candidateNames.find(
-              (c) => !state.meshNodes.some((n) => n.label.toLowerCase() === c.toLowerCase())
-            );
-            if (nextConcept) {
-              const newStarId = `star-sim-${Date.now()}`;
-              addMeshNode({
-                id: newStarId,
-                type: 'CONCEPT',
-                label: nextConcept,
-                x: linker.x + 310,
-                y: linker.y + (Math.random() * 140 - 60),
-                data: {
-                  category: srcPdf.data.category || 'Artificial Intelligence',
-                  description: `Auto-extracted from ${srcPdf.data.fileName} via Galaxy Mesh Simulation.`
-                }
-              });
-              addMeshWire(linker.id, newStarId, '#38BDF8');
-              log(`✨ Spawned new Concept Star "${nextConcept}" & wired to Constellation Linker!`);
-            }
+      // Apply any server-harvested source updates (e.g., URL_INPUT)
+      if (result.sourceUpdates) {
+        Object.entries(result.sourceUpdates).forEach(([nid, patch]: [string, any]) => {
+          const existing = state.meshNodes.find((n) => n.id === nid);
+          if (existing) {
+            updateMeshNode(nid, { data: { ...existing.data, ...patch } });
           }
+        });
+      }
 
-          log(`✅ Simulation complete. ${stage1Nodes.length + stage2Nodes.length + stage3Nodes.length + stage4Nodes.length} nodes energized.`);
-          addToast('Galaxy Mesh simulation pulse completed!');
+      // Apply real outputs to energized effect nodes
+      if (result.effectOutputs) {
+        Object.entries(result.effectOutputs).forEach(([eid, out]: [string, any]) => {
+          const existing = state.meshNodes.find((n) => n.id === eid);
+          if (existing) {
+            updateMeshNode(eid, { data: { ...existing.data, output: out.output } });
+          }
+        });
+      }
 
-          setTimeout(() => {
-            setSimRunning(false);
-            setActiveNodeIds([]);
-            setActiveWireIds([]);
-          }, 1200);
-        }, 700);
-      }, 700);
-    }, 650);
+      // Spawn real Concept Stars & wires returned by EFFECT_LINK
+      if (Array.isArray(result.spawnedNodes)) {
+        result.spawnedNodes.forEach((n) => addMeshNode(n));
+      }
+      if (Array.isArray(result.spawnedWires)) {
+        result.spawnedWires.forEach((w) => addMeshWire(w.source, w.target, w.color || '#38BDF8'));
+      }
+
+      if (Array.isArray(result.logs)) {
+        result.logs.forEach((m) => log(m));
+      }
+      log(`✅ Pipeline complete [${result.mode}]. ${result.energizedCount || stage1Nodes.length} nodes energized.`);
+      addToast(`Galaxy Mesh pipeline complete (${result.mode})!`);
+    } catch (err) {
+      log(`❌ Pipeline error: ${err?.message || 'Unknown error'}`);
+      addToast(err?.message || 'Pipeline execution failed', 'error');
+    } finally {
+      setTimeout(() => {
+        setSimRunning(false);
+        setActiveNodeIds([]);
+        setActiveWireIds([]);
+      }, 900);
+    }
   };
 
-  const handleVirtualPdfFile = (nodeId, file) => {
+  const handleVirtualPdfFile = async (nodeId, file) => {
     if (!file) return;
     const target = state.meshNodes.find((n) => n.id === nodeId);
     if (!target) return;
     const cleanTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
     const sizeStr = `${(file.size / 1024).toFixed(1)} KB`;
+    const pages = Math.max(1, Math.min(48, Math.round(file.size / 12000)));
+
+    let extractedText = '';
+    try {
+      const isTextLike = /\.(txt|md|csv|json)$/i.test(file.name) || file.type.startsWith('text/');
+      if (isTextLike) {
+        extractedText = (await file.text()).slice(0, 12000);
+      } else {
+        // Basic readable text extraction for local PDFs
+        const raw = await file.text();
+        const matches = raw.match(/[A-Za-z0-9 ,.;:!?'"()-]{16,}/g) || [];
+        extractedText = matches.slice(0, 80).join(' ').slice(0, 6000);
+      }
+    } catch {
+      extractedText = '';
+    }
+
+    const contentBody =
+      extractedText.trim() ||
+      `Document "${file.name}" (${sizeStr}) loaded into the MindGraph Galaxy Mesh.`;
+
     updateMeshNode(nodeId, {
       data: {
         ...target.data,
         fileName: file.name,
         title: cleanTitle,
         fileSize: sizeStr,
-        pages: Math.max(4, Math.min(48, Math.round(file.size / 12000))),
+        pages,
         scanning: true,
-        extractedConcepts: [`${cleanTitle.split(' ')[0]} Matrix`, 'Semantic Embeddings']
-      }
+        content: contentBody,
+      },
     });
     addKnowledgeItem({
       title: cleanTitle,
       sourceType: 'PDF',
       fileName: file.name,
       fileSize: sizeStr,
-      pages: Math.max(4, Math.round(file.size / 12000)),
+      pages,
       category: target.data.category || 'Artificial Intelligence',
       tags: ['galaxy-scan', 'pdf'],
       author: state.settings.profile.name,
-      summary: `Ingested via Virtual PDF Scanner on the Galaxy Mesh (${sizeStr}).`,
-      content: `Document "${file.name}" was scanned through the MindGraph Galaxy Mesh Virtual PDF Scanner.\n\nExtracted entities are wired into your live constellation.`,
-      concepts: ['Neural Networks', 'Knowledge Graph Architecture']
+      summary: contentBody.slice(0, 200),
+      content: contentBody,
+      concepts: [],
     });
     setTimeout(() => {
       updateMeshNode(nodeId, {
@@ -1095,13 +1175,13 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
           fileName: file.name,
           title: cleanTitle,
           fileSize: sizeStr,
-          pages: Math.max(4, Math.min(48, Math.round(file.size / 12000))),
+          pages,
           scanning: false,
-          extractedConcepts: [`${cleanTitle.split(' ')[0]} Matrix`, 'Semantic Embeddings']
-        }
+          content: contentBody,
+        },
       });
       runSimulation(nodeId);
-    }, 900);
+    }, 350);
   };
 
   const loadSampleIntoNode = (nodeId, sample) => {
@@ -1710,7 +1790,7 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
 
               {selectedNode.type === 'PDF_INPUT' && (
                 <div className="space-y-2.5">
-                  <p className="text-[11px] text-[#94A3B8]">Load a real PDF from your device or trigger a sample paper scan:</p>
+                  <p className="text-[11px] text-[#94A3B8]">Load a real PDF, Markdown, or text file from your device:</p>
                   <button
                     onClick={() => {
                       setUploadTargetNodeId(selectedNode.id);
@@ -1718,8 +1798,60 @@ const GalaxyMeshPage = ({ autoSpawnPdf, onClearAutoSpawn, onAskConcept }) => {
                     }}
                     className="w-full py-2 rounded-lg text-xs font-semibold bg-[#F8FAFC] hover:bg-white text-black inline-flex items-center justify-center gap-1.5"
                   >
-                    <FileUp className="w-3.5 h-3.5" /> Upload Local PDF
+                    <FileUp className="w-3.5 h-3.5" /> Upload Local PDF / Text
                   </button>
+                </div>
+              )}
+
+              {selectedNode.type === 'URL_INPUT' && (
+                <div className="space-y-2.5">
+                  <label className="block text-[10px] uppercase tracking-wider text-[#94A3B8]">Target URL</label>
+                  <input
+                    type="url"
+                    value={selectedNode.data?.url || ''}
+                    onChange={(e) =>
+                      updateMeshNode(selectedNode.id, {
+                        data: { ...selectedNode.data, url: e.target.value, content: '' },
+                      })
+                    }
+                    placeholder="https://..."
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-black border border-white/[0.1] text-xs text-[#F8FAFC] focus:outline-none focus:border-[#38BDF8]"
+                  />
+                  <button
+                    onClick={() => fetchUrlIntoNode(selectedNode)}
+                    disabled={fetchingUrl}
+                    className="w-full py-2 rounded-lg text-xs font-semibold bg-[#38BDF8] hover:bg-[#7DD3FC] text-black inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+                  >
+                    {fetchingUrl ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Globe className="w-3.5 h-3.5" />}
+                    {fetchingUrl ? 'Harvesting...' : 'Fetch & Harvest URL'}
+                  </button>
+                </div>
+              )}
+
+              {selectedNode.type === 'NOTE_INPUT' && (
+                <div className="space-y-2">
+                  <label className="block text-[10px] uppercase tracking-wider text-[#94A3B8]">Note Title</label>
+                  <input
+                    type="text"
+                    value={selectedNode.data?.title || ''}
+                    onChange={(e) =>
+                      updateMeshNode(selectedNode.id, {
+                        data: { ...selectedNode.data, title: e.target.value },
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-black border border-white/[0.1] text-xs text-[#F8FAFC] focus:outline-none focus:border-[#38BDF8]"
+                  />
+                  <label className="block text-[10px] uppercase tracking-wider text-[#94A3B8]">Thought Content</label>
+                  <textarea
+                    rows={3}
+                    value={selectedNode.data?.snippet || ''}
+                    onChange={(e) =>
+                      updateMeshNode(selectedNode.id, {
+                        data: { ...selectedNode.data, snippet: e.target.value },
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-black border border-white/[0.1] text-xs text-[#F8FAFC] focus:outline-none focus:border-[#38BDF8]"
+                  />
                 </div>
               )}
 
